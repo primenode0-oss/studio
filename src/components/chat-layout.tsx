@@ -18,7 +18,7 @@ import {
 } from '@/components/ui/card';
 import { Logo } from './icons';
 import { Sidebar } from './ui/sidebar';
-import { Sheet, SheetContent, SheetTrigger } from './ui/sheet';
+import { Sheet, SheetContent, SheetTitle, SheetTrigger } from './ui/sheet';
 import { useIsMobile } from '@/hooks/use-mobile';
 
 const initialMessages: Message[] = [];
@@ -95,6 +95,7 @@ export function ChatLayout() {
                 </Button>
               </SheetTrigger>
               <SheetContent side="left" className="p-0 w-80">
+                <SheetTitle className="hidden">Sidebar</SheetTitle>
                 <SidebarContent />
               </SheetContent>
             </Sheet>
