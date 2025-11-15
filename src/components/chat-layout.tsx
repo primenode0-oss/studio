@@ -3,22 +3,22 @@
 import { getAIResponse, getSummary } from '@/app/actions';
 import { useChat } from '@/contexts/chat-context';
 import type { Message } from '@/lib/types';
-import { Bot, Loader, User } from 'lucide-react';
-import React, { useState, useRef, useEffect } from 'react';
+import { Bot, Loader, Menu, RefreshCw, User } from 'lucide-react';
+import React, { useState } from 'react';
 import { v4 as uuidv4 } from 'uuid';
 import { ChatInput } from './chat-input';
 import { ChatMessages } from './chat-messages';
 import { Button } from './ui/button';
 import { useToast } from '@/hooks/use-toast';
-import { SidebarTrigger } from './ui/sidebar';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardTitle,
+} from '@/components/ui/card';
+import { Logo } from './icons';
 
-const initialMessages: Message[] = [
-    {
-      id: uuidv4(),
-      role: 'assistant',
-      content: "Hello! I'm Hyper AI. How can I assist you today?",
-    },
-];
+const initialMessages: Message[] = [];
 
 export function ChatLayout() {
   const [messages, setMessages] = useState<Message[]>(initialMessages);
@@ -38,51 +38,87 @@ export function ChatLayout() {
     setMessages(newMessages);
     setIsLoading(true);
 
-    const response = await getAIResponse(newMessages, persona.name, temperature, topP);
+    const response = await getAIResponse(
+      newMessages,
+      persona.name,
+      temperature,
+      topP
+    );
 
     setIsLoading(false);
 
     if (response.error) {
-       toast({
-        variant: "destructive",
-        title: "An error occurred",
+      toast({
+        variant: 'destructive',
+        title: 'An error occurred',
         description: response.error,
       });
       setMessages(messages); // Revert to previous state
     } else {
-        const newAssistantMessage: Message = {
-            id: uuidv4(),
-            role: 'assistant',
-            content: response.content || '',
-          };
-          setMessages((prev) => [...prev, newAssistantMessage]);
+      const newAssistantMessage: Message = {
+        id: uuidv4(),
+        role: 'assistant',
+        content: response.content || '',
+      };
+      setMessages((prev) => [...prev, newAssistantMessage]);
     }
   };
 
-  const handleSummarize = async () => {
-    toast({ title: 'Generating summary...' });
-    const res = await getSummary(messages);
-    if(res.error) {
-        toast({ variant: "destructive", title: 'Error', description: res.error });
-    } else {
-        toast({ title: 'Conversation Summary', description: res.summary });
-    }
-  }
+  const handleNewChat = () => {
+    setMessages([]);
+  };
 
   return (
-    <div className="flex h-screen w-full flex-col">
-       <header className="flex h-14 items-center gap-4 border-b bg-background/95 px-4 lg:px-6">
-        <SidebarTrigger className="md:hidden" />
-        <div className="flex-1">
-          <h1 className="text-lg font-semibold md:text-xl">{persona.name}</h1>
-          <p className="text-xs text-muted-foreground">{persona.description}</p>
-        </div>
-        <Button variant="outline" size="sm" onClick={handleSummarize}>Summarize</Button>
+    <div className="flex h-screen w-full flex-col items-center">
+      <header className="flex h-16 w-full max-w-4xl items-center justify-between p-4">
+        <Button variant="ghost" size="icon">
+          <Menu className="h-5 w-5" />
+        </Button>
+        <h1 className="text-lg font-semibold">{persona.name}</h1>
+        <Button variant="ghost" size="icon" onClick={handleNewChat}>
+          <RefreshCw className="h-5 w-5" />
+        </Button>
       </header>
-      <main className="flex-1 overflow-hidden">
-        <ChatMessages messages={messages} isLoading={isLoading} />
+      <main className="flex flex-1 w-full max-w-4xl flex-col items-center overflow-hidden">
+        {messages.length === 0 ? (
+          <div className="flex flex-1 flex-col items-center justify-center">
+            <Logo className="size-24 text-foreground/10" />
+          </div>
+        ) : (
+          <ChatMessages messages={messages} isLoading={isLoading} />
+        )}
       </main>
-      <footer className="border-t p-4">
+      <footer className="w-full max-w-4xl p-4">
+        {messages.length === 0 && (
+          <div className="mb-4 grid grid-cols-1 gap-4 md:grid-cols-2">
+            <Card
+              className="cursor-pointer bg-card hover:bg-card/80"
+              onClick={() => handleSendMessage('Create an illustration for a bakery')}
+            >
+              <CardContent className="p-4">
+                <CardTitle className="text-sm font-medium">
+                  Create an illustration
+                </CardTitle>
+                <CardDescription className="text-sm">
+                  for a bakery
+                </CardDescription>
+              </CardContent>
+            </Card>
+            <Card
+              className="cursor-pointer bg-card hover:bg-card/80"
+              onClick={() => handleSendMessage('Make a recommendation based on my data')}
+            >
+              <CardContent className="p-4">
+                <CardTitle className="text-sm font-medium">
+                  Make a recommendation
+                </CardTitle>
+                <CardDescription className="text-sm">
+                  based on my data
+                </CardDescription>
+              </CardContent>
+            </Card>
+          </div>
+        )}
         <ChatInput onSendMessage={handleSendMessage} isLoading={isLoading} />
       </footer>
     </div>

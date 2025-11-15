@@ -20,9 +20,9 @@ export function ChatMessage({ message }: ChatMessageProps) {
       )}
     >
       {!isUser && (
-        <Avatar className="h-8 w-8 border">
-          <AvatarFallback>
-            <Bot className="h-4 w-4" />
+        <Avatar className="h-8 w-8 border bg-primary text-primary-foreground">
+          <AvatarFallback className="bg-transparent">
+            <Bot className="h-5 w-5" />
           </AvatarFallback>
         </Avatar>
       )}
