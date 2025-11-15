@@ -4,11 +4,40 @@ import type { Persona, Conversation, Message } from '@/lib/types';
 import * as React from 'react';
 import { v4 as uuidv4 } from 'uuid';
 
+interface FileForAnalysis {
+  dataUri: string;
+  prompt?: string;
+}
+
+interface ChatContextProps {
+  personas: Persona[];
+  persona: Persona;
+  setPersona: (persona: Persona) => void;
+  temperature: number;
+  setTemperature: (temp: number) => void;
+  topP: number;
+  setTopP: (topP: number) => void;
+  conversations: Conversation[];
+  activeConversationId: string | null;
+  setActiveConversationId: (id: string | null) => void;
+  addMessage: (message: Message) => void;
+  startNewConversation: () => void;
+  chatMode: string;
+  setChatMode: (mode: string) => void;
+  handleFileSelect: (event: React.ChangeEvent<HTMLInputElement>) => void;
+  fileForAnalysis: FileForAnalysis | null;
+  setFileForAnalysis: (file: FileForAnalysis | null) => void;
+}
+
+const ChatContext = React.createContext<ChatContextProps | undefined>(
+  undefined
+);
+
 const availablePersonas: Persona[] = [
   {
-    id: 'knowledgeable-ai',
-    name: 'Knowledgeable AI',
-    description: 'An AI with knowledge about everything.',
+    id: 'hyper-ai',
+    name: 'HyperAI',
+    description: 'The default HyperAI assistant.',
   },
   {
     id: 'friendly-assistant',
@@ -27,33 +56,14 @@ const availablePersonas: Persona[] = [
   },
 ];
 
-interface ChatContextProps {
-  personas: Persona[];
-  persona: Persona;
-  setPersona: (persona: Persona) => void;
-  temperature: number;
-  setTemperature: (temp: number) => void;
-  topP: number;
-  setTopP: (topP: number) => void;
-  conversations: Conversation[];
-  activeConversationId: string | null;
-  setActiveConversationId: (id: string | null) => void;
-  addMessage: (message: Message) => void;
-  startNewConversation: () => void;
-}
-
-const ChatContext = React.createContext<ChatContextProps | undefined>(
-  undefined
-);
-
 export function ChatProvider({ children }: { children: React.ReactNode }) {
   const [persona, setPersona] = React.useState<Persona>(availablePersonas[0]);
   const [temperature, setTemperature] = React.useState(0.7);
   const [topP, setTopP] = React.useState(0.9);
   const [conversations, setConversations] = React.useState<Conversation[]>([]);
-  const [activeConversationId, setActiveConversationId] = React.useState<
-    string | null
-  >(null);
+  const [activeConversationId, setActiveConversationId] = React.useState<string | null>(null);
+  const [chatMode, setChatMode] = React.useState('chat'); // 'chat', 'thinking', 'deep-research', 'web-search', 'study', 'file'
+  const [fileForAnalysis, setFileForAnalysis] = React.useState<FileForAnalysis | null>(null);
 
   const startNewConversation = () => {
     setActiveConversationId(null);
@@ -61,19 +71,18 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
   
   const addMessage = (message: Message) => {
     setConversations(prev => {
-      // If there's no active conversation, create a new one
       if (!activeConversationId) {
         const newConversationId = uuidv4();
+        const title = message.content.substring(0, 30);
         const newConversation: Conversation = {
           id: newConversationId,
-          title: message.content.substring(0, 30), // Use first part of message as title
+          title: chatMode === 'file' ? 'File Analysis' : title,
           messages: [message]
         };
         setActiveConversationId(newConversationId);
         return [...prev, newConversation];
       }
 
-      // Otherwise, add the message to the active conversation
       return prev.map(convo => {
         if (convo.id === activeConversationId) {
           return { ...convo, messages: [...convo.messages, message] };
@@ -83,6 +92,20 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
     });
   }
 
+  const handleFileSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const dataUri = e.target?.result as string;
+        const prompt = window.prompt("What would you like to know about this file?", "Summarize this document.");
+        if (prompt !== null) {
+          setFileForAnalysis({ dataUri, prompt });
+        }
+      };
+      reader.readAsDataURL(file);
+    }
+  };
 
   const value = {
     personas: availablePersonas,
@@ -96,7 +119,12 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
     activeConversationId,
     setActiveConversationId,
     addMessage,
-    startNewConversation
+    startNewConversation,
+    chatMode,
+    setChatMode,
+    handleFileSelect,
+    fileForAnalysis,
+    setFileForAnalysis
   };
 
   return <ChatContext.Provider value={value}>{children}</ChatContext.Provider>;

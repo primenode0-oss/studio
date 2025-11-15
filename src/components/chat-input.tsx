@@ -10,7 +10,7 @@ import {
   Plus,
   Send,
 } from 'lucide-react';
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
 import {
@@ -19,9 +19,10 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { useChat } from '@/contexts/chat-context';
 
 interface ChatInputProps {
-  onSendMessage: (content: string) => void;
+  onSendMessage: (content: string, mode?: string) => void;
   isLoading: boolean;
 }
 
@@ -30,23 +31,33 @@ const menuItems = [
     icon: Lightbulb,
     title: 'Thinking',
     description: 'Think longer for better answers',
+    mode: 'thinking',
   },
   {
     icon: FlaskConical,
     title: 'Deep research',
     description: 'Get a detailed report',
+    mode: 'deep-research',
   },
-  { icon: Globe, title: 'Web search', description: 'Find real-time news and info' },
+  {
+    icon: Globe,
+    title: 'Web search',
+    description: 'Find real-time news and info',
+    mode: 'web-search',
+  },
   {
     icon: Book,
     title: 'Study and learn',
     description: 'Learn a new concept',
+    mode: 'study',
   },
-  { icon: File, title: 'Add files', description: 'Analyze or summarize' },
+  { icon: File, title: 'Add files', description: 'Analyze or summarize', mode: 'file' },
 ];
 
 export function ChatInput({ onSendMessage, isLoading }: ChatInputProps) {
   const [content, setContent] = useState('');
+  const { setChatMode, setTemperature, handleFileSelect } = useChat();
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -60,6 +71,17 @@ export function ChatInput({ onSendMessage, isLoading }: ChatInputProps) {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
       handleSubmit(e as any);
+    }
+  };
+
+  const handleMenuItemClick = (mode: string) => {
+    if (mode === 'thinking') {
+      setTemperature(1.0); // Increase temperature for "longer thinking"
+      setChatMode('thinking');
+    } else if (mode === 'file') {
+      fileInputRef.current?.click();
+    } else {
+      setChatMode(mode);
     }
   };
 
@@ -77,7 +99,11 @@ export function ChatInput({ onSendMessage, isLoading }: ChatInputProps) {
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" className="w-80 mb-2">
           {menuItems.map((item) => (
-            <DropdownMenuItem key={item.title} className="gap-3 py-2">
+            <DropdownMenuItem
+              key={item.title}
+              className="gap-3 py-2"
+              onSelect={() => handleMenuItemClick(item.mode)}
+            >
               <item.icon className="h-5 w-5 text-muted-foreground" />
               <div>
                 <p className="font-medium leading-none">{item.title}</p>
@@ -89,6 +115,14 @@ export function ChatInput({ onSendMessage, isLoading }: ChatInputProps) {
           ))}
         </DropdownMenuContent>
       </DropdownMenu>
+
+      <input
+        type="file"
+        ref={fileInputRef}
+        onChange={handleFileSelect}
+        className="hidden"
+        accept=".txt,.pdf,.md"
+      />
 
       <Input
         value={content}

@@ -1,6 +1,6 @@
 'use client';
 
-import { getAIResponse } from '@/app/actions';
+import { getAIResponse, analyzeFile } from '@/app/actions';
 import { useChat } from '@/contexts/chat-context';
 import type { Message } from '@/lib/types';
 import { Menu, RefreshCw } from 'lucide-react';
@@ -20,6 +20,7 @@ import { Logo } from './icons';
 import { Sidebar } from './ui/sidebar';
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from './ui/sheet';
 import { useIsMobile } from '@/hooks/use-mobile';
+import { Badge } from './ui/badge';
 
 export function ChatLayout() {
   const [isLoading, setIsLoading] = useState(false);
@@ -27,13 +28,24 @@ export function ChatLayout() {
     persona, 
     temperature, 
     topP, 
+    chatMode,
+    setChatMode,
     activeConversationId,
     conversations,
     addMessage,
     startNewConversation,
+    setFileForAnalysis,
+    fileForAnalysis
   } = useChat();
   const { toast } = useToast();
   const isMobile = useIsMobile();
+
+  useEffect(() => {
+    if (fileForAnalysis) {
+      handleSendMessage(`Analyze the attached file and ${fileForAnalysis.prompt || 'summarize it'}.`);
+      setFileForAnalysis(null);
+    }
+  }, [fileForAnalysis]);
 
   const messages = useMemo(() => {
     if (!activeConversationId) return [];
@@ -53,14 +65,19 @@ export function ChatLayout() {
     addMessage(newUserMessage);
     setIsLoading(true);
 
-    const currentMessages = [...messages, newUserMessage];
-
-    const response = await getAIResponse(
-      currentMessages,
-      persona.name,
-      temperature,
-      topP
-    );
+    let response;
+    if (chatMode === 'file' && fileForAnalysis) {
+      response = await analyzeFile(fileForAnalysis.dataUri, content);
+    } else {
+      const currentMessages = [...messages, newUserMessage];
+      response = await getAIResponse(
+        currentMessages,
+        persona.name,
+        temperature,
+        topP,
+        chatMode
+      );
+    }
 
     setIsLoading(false);
 
@@ -79,6 +96,8 @@ export function ChatLayout() {
       };
       addMessage(newAssistantMessage);
     }
+    // Reset mode after each message
+    setChatMode('chat'); 
   };
 
   const SidebarContent = () => (
@@ -112,8 +131,18 @@ export function ChatLayout() {
             <div />
           )}
 
-          <h1 className="text-lg font-semibold">{persona.name}</h1>
-          <Button variant="ghost" size="icon" onClick={startNewConversation}>
+          <div className='flex items-center gap-2'>
+            <h1 className="text-lg font-semibold">{persona.name}</h1>
+            {chatMode !== 'chat' && (
+              <Badge variant="secondary" className="capitalize">
+                {chatMode.replace('-', ' ')}
+              </Badge>
+            )}
+          </div>
+          <Button variant="ghost" size="icon" onClick={() => {
+            startNewConversation();
+            setChatMode('chat');
+          }}>
             <RefreshCw className="h-5 w-5" />
           </Button>
         </header>

@@ -17,6 +17,7 @@ const GenerateChatResponseInputSchema = z.object({
   persona: z.string().describe('The AI persona to use for the response.'),
   temperature: z.number().min(0).max(1).describe('The temperature for the model.'),
   topP: z.number().min(0).max(1).describe('The topP for the model.'),
+  webSearch: z.boolean().optional().describe('Whether to perform a web search.'),
 });
 export type GenerateChatResponseInput = z.infer<typeof GenerateChatResponseInputSchema>;
 
@@ -42,6 +43,10 @@ const prompt = ai.definePrompt({
   
   Here is the latest message from the user:
   user: {{{latestMessage}}}
+
+  {{#if webSearch}}
+  If the user is asking a question that requires real-time information, use the googleSearch tool.
+  {{/if}}
   
   Generate a response as the assistant.`,
 });
@@ -57,7 +62,8 @@ const generateChatResponseFlow = ai.defineFlow(
         config: {
             temperature: input.temperature,
             topP: input.topP,
-        }
+        },
+        tools: input.webSearch ? ['googleSearch'] : [],
     });
     return output!;
   }
