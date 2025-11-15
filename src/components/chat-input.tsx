@@ -1,14 +1,49 @@
 'use client';
 
-import { Mic, Plus, Send } from 'lucide-react';
-import React, { useRef, useState } from 'react';
+import {
+  Book,
+  File,
+  FlaskConical,
+  Globe,
+  Lightbulb,
+  Mic,
+  Plus,
+  Send,
+} from 'lucide-react';
+import React, { useState } from 'react';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 
 interface ChatInputProps {
   onSendMessage: (content: string) => void;
   isLoading: boolean;
 }
+
+const menuItems = [
+  {
+    icon: Lightbulb,
+    title: 'Thinking',
+    description: 'Think longer for better answers',
+  },
+  {
+    icon: FlaskConical,
+    title: 'Deep research',
+    description: 'Get a detailed report',
+  },
+  { icon: Globe, title: 'Web search', description: 'Find real-time news and info' },
+  {
+    icon: Book,
+    title: 'Study and learn',
+    description: 'Learn a new concept',
+  },
+  { icon: File, title: 'Add files', description: 'Analyze or summarize' },
+];
 
 export function ChatInput({ onSendMessage, isLoading }: ChatInputProps) {
   const [content, setContent] = useState('');
@@ -33,10 +68,28 @@ export function ChatInput({ onSendMessage, isLoading }: ChatInputProps) {
       onSubmit={handleSubmit}
       className="relative flex w-full items-center gap-2 rounded-full bg-card p-2 shadow-sm"
     >
-      <Button type="button" size="icon" variant="ghost" className="h-8 w-8">
-        <Plus className="h-5 w-5" />
-        <span className="sr-only">Add File</span>
-      </Button>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button type="button" size="icon" variant="ghost" className="h-8 w-8">
+            <Plus className="h-5 w-5" />
+            <span className="sr-only">More options</span>
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="start" className="w-80 mb-2">
+          {menuItems.map((item) => (
+            <DropdownMenuItem key={item.title} className="gap-3 py-2">
+              <item.icon className="h-5 w-5 text-muted-foreground" />
+              <div>
+                <p className="font-medium leading-none">{item.title}</p>
+                <p className="text-xs text-muted-foreground">
+                  {item.description}
+                </p>
+              </div>
+            </DropdownMenuItem>
+          ))}
+        </DropdownMenuContent>
+      </DropdownMenu>
+
       <Input
         value={content}
         onChange={(e) => setContent(e.target.value)}
