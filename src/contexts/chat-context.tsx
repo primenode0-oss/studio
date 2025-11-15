@@ -19,6 +19,11 @@ const availablePersonas: Persona[] = [
     name: 'Creative Writer',
     description: 'A creative partner for writing stories, poems, and scripts.',
   },
+  {
+    id: 'knowledgeable-ai',
+    name: 'Knowledgeable AI',
+    description: 'An AI with knowledge about everything.',
+  },
 ];
 
 interface ChatContextProps {
