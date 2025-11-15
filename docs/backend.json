@@ -1,0 +1,258 @@
+{
+  "entities": {
+    "User": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "User",
+      "type": "object",
+      "description": "Represents a user of the Hyper AI application.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the user."
+        },
+        "email": {
+          "type": "string",
+          "description": "Email address of the user.",
+          "format": "email"
+        },
+        "username": {
+          "type": "string",
+          "description": "Username of the user."
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Timestamp indicating when the user account was created.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "email",
+        "username",
+        "createdAt"
+      ]
+    },
+    "ChatSession": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "ChatSession",
+      "type": "object",
+      "description": "Represents a single chat session between a user and the AI.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the chat session."
+        },
+        "userId": {
+          "type": "string",
+          "description": "Reference to User. (Relationship: User 1:N ChatSession)"
+        },
+        "startTime": {
+          "type": "string",
+          "description": "Timestamp indicating when the chat session started.",
+          "format": "date-time"
+        },
+        "endTime": {
+          "type": "string",
+          "description": "Timestamp indicating when the chat session ended.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "startTime"
+      ]
+    },
+    "ChatMessage": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "ChatMessage",
+      "type": "object",
+      "description": "Represents a single message within a chat session.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the chat message."
+        },
+        "chatSessionId": {
+          "type": "string",
+          "description": "Reference to ChatSession. (Relationship: ChatSession 1:N ChatMessage)"
+        },
+        "sender": {
+          "type": "string",
+          "description": "Indicates the sender of the message (user or AI)."
+        },
+        "message": {
+          "type": "string",
+          "description": "The content of the chat message."
+        },
+        "timestamp": {
+          "type": "string",
+          "description": "Timestamp indicating when the message was sent.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "chatSessionId",
+        "sender",
+        "message",
+        "timestamp"
+      ]
+    },
+    "AIPersona": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "AIPersona",
+      "type": "object",
+      "description": "Represents a customizable AI persona with specific settings.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the AI persona."
+        },
+        "name": {
+          "type": "string",
+          "description": "Name of the AI persona (e.g., friendly assistant, technical expert)."
+        },
+        "description": {
+          "type": "string",
+          "description": "Description of the AI persona and its intended role."
+        },
+        "temperature": {
+          "type": "number",
+          "description": "Temperature setting for the AI persona. Controls the randomness of the AI's responses."
+        },
+        "topP": {
+          "type": "number",
+          "description": "Top-p setting for the AI persona. Controls the diversity of the AI's responses."
+        },
+        "userId": {
+          "type": "string",
+          "description": "Reference to User. (Relationship: User 1:N AIPersona).  Indicates who created the persona."
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "description",
+        "temperature",
+        "topP"
+      ]
+    },
+    "ChatSessionAIPersona": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "ChatSessionAIPersona",
+      "type": "object",
+      "description": "Links a chat session to an AI persona, indicating which persona was used during the session. Allows a user to switch personas throughout a chat.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the ChatSessionAIPersona."
+        },
+        "chatSessionId": {
+          "type": "string",
+          "description": "Reference to ChatSession. (Relationship: ChatSession 1:N ChatSessionAIPersona)"
+        },
+        "aiPersonaId": {
+          "type": "string",
+          "description": "Reference to AIPersona. (Relationship: AIPersona 1:N ChatSessionAIPersona)"
+        }
+      },
+      "required": [
+        "id",
+        "chatSessionId",
+        "aiPersonaId"
+      ]
+    }
+  },
+  "auth": {
+    "providers": [
+      "password",
+      "anonymous"
+    ]
+  },
+  "firestore": {
+    "structure": [
+      {
+        "path": "/users/{userId}",
+        "definition": {
+          "entityName": "User",
+          "schema": {
+            "$ref": "#/backend/entities/User"
+          },
+          "description": "Stores user profiles.  Only the user can read/write their own profile.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier for the user."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/users/{userId}/chatSessions/{chatSessionId}",
+        "definition": {
+          "entityName": "ChatSession",
+          "schema": {
+            "$ref": "#/backend/entities/ChatSession"
+          },
+          "description": "Stores chat sessions for each user. Only the user can read/write their own chat sessions.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier for the user."
+            },
+            {
+              "name": "chatSessionId",
+              "description": "The unique identifier for the chat session."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/users/{userId}/chatSessions/{chatSessionId}/chatMessages/{chatMessageId}",
+        "definition": {
+          "entityName": "ChatMessage",
+          "schema": {
+            "$ref": "#/backend/entities/ChatMessage"
+          },
+          "description": "Stores chat messages within each chat session. Only the user can read/write their own chat messages.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier for the user."
+            },
+            {
+              "name": "chatSessionId",
+              "description": "The unique identifier for the chat session."
+            },
+            {
+              "name": "chatMessageId",
+              "description": "The unique identifier for the chat message."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/users/{userId}/aiPersonas/{aiPersonaId}",
+        "definition": {
+          "entityName": "AIPersona",
+          "schema": {
+            "$ref": "#/backend/entities/AIPersona"
+          },
+          "description": "Stores AI personas created by each user. Only the user can read/write their own AI personas.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier for the user."
+            },
+            {
+              "name": "aiPersonaId",
+              "description": "The unique identifier for the AI persona."
+            }
+          ]
+        }
+      }
+    ],
+    "reasoning": "The Firestore structure is designed to ensure Authorization Independence, DBAC, and QAPs. User-owned data is stored under `/users/{userId}`. Collaborative data patterns are not required, so a membership map is not necessary. The structure follows the principle of segregating data with different security postures.\n\n*   **/users/{userId}:** Stores individual user profiles. Security rules ensure only the user can read/write their own profile. The `userId` path segment provides clear ownership.\n*   **/users/{userId}/chatSessions/{chatSessionId}:** Stores chat sessions for each user, maintaining the 1:N relationship. The `userId` and `chatSessionId` in the path ensure ownership and prevent unauthorized access.\n*   **/users/{userId}/chatSessions/{chatSessionId}/chatMessages/{chatMessageId}:** Stores chat messages within each chat session.  The nested path guarantees only the user who owns the chat session can access its messages.\n*   **/users/{userId}/aiPersonas/{aiPersonaId}:** Stores AI personas created by each user. The `userId` and `aiPersonaId` path parameters enforce ownership.\n\nThis structure achieves Authorization Independence because access control relies solely on path-based ownership, eliminating the need for `get()` calls to parent documents. QAPs are supported because the path-based ownership allows secure list operations within each user's data."
+  }
+}
