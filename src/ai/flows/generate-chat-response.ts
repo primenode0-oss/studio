@@ -44,11 +44,6 @@ const prompt = ai.definePrompt({
   user: {{{latestMessage}}}
   
   Generate a response as the assistant.`,
-  config: {
-    // @ts-ignore
-    temperature: '{{temperature}}',
-    topP: '{{topP}}',
-  },
 });
 
 const generateChatResponseFlow = ai.defineFlow(
@@ -58,7 +53,12 @@ const generateChatResponseFlow = ai.defineFlow(
     outputSchema: GenerateChatResponseOutputSchema,
   },
   async (input) => {
-    const { output } = await prompt(input);
+    const { output } = await prompt(input, {
+        config: {
+            temperature: input.temperature,
+            topP: input.topP,
+        }
+    });
     return output!;
   }
 );
