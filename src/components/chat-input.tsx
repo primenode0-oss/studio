@@ -9,8 +9,9 @@ import {
   Mic,
   Plus,
   Send,
+  Square,
 } from 'lucide-react';
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
 import {
@@ -20,6 +21,8 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { useChat } from '@/contexts/chat-context';
+import { useToast } from '@/hooks/use-toast';
+import { cn } from '@/lib/utils';
 
 interface ChatInputProps {
   onSendMessage: (content: string, mode?: string) => void;
@@ -58,10 +61,90 @@ export function ChatInput({ onSendMessage, isLoading }: ChatInputProps) {
   const [content, setContent] = useState('');
   const { setChatMode, setTemperature, handleFileSelect } = useChat();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [isRecording, setIsRecording] = useState(false);
+  const recognitionRef = useRef<any>(null); // Using any to avoid TS lib errors for SpeechRecognition
+  const { toast } = useToast();
+
+  useEffect(() => {
+    // Check for SpeechRecognition API on the client
+    const SpeechRecognition =
+      (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+
+    if (SpeechRecognition) {
+      const recognition = new SpeechRecognition();
+      recognition.continuous = true;
+      recognition.interimResults = true;
+
+      recognition.onresult = (event: any) => {
+        let interimTranscript = '';
+        let finalTranscript = '';
+        for (let i = event.resultIndex; i < event.results.length; ++i) {
+          if (event.results[i].isFinal) {
+            finalTranscript += event.results[i][0].transcript;
+          } else {
+            interimTranscript += event.results[i][0].transcript;
+          }
+        }
+        setContent(finalTranscript + interimTranscript);
+      };
+
+      recognition.onerror = (event: any) => {
+        console.error('Speech recognition error:', event.error);
+        toast({
+          variant: 'destructive',
+          title: 'Speech Recognition Error',
+          description: event.error === 'not-allowed' ? 'Microphone access was denied.' : 'An error occurred during speech recognition.',
+        });
+        setIsRecording(false);
+      };
+      
+      recognition.onend = () => {
+        setIsRecording(false);
+      }
+
+      recognitionRef.current = recognition;
+    }
+
+    return () => {
+      recognitionRef.current?.stop();
+    };
+  }, [toast]);
+
+  const handleMicClick = () => {
+    if (!recognitionRef.current) {
+      toast({
+        variant: 'destructive',
+        title: 'Not Supported',
+        description: 'Speech recognition is not supported in your browser.',
+      });
+      return;
+    }
+
+    if (isRecording) {
+      recognitionRef.current.stop();
+      setIsRecording(false);
+    } else {
+      try {
+        recognitionRef.current.start();
+        setIsRecording(true);
+      } catch (error) {
+        console.error("Mic start error", error);
+        toast({
+          variant: 'destructive',
+          title: 'Could not start recording',
+          description: 'Please ensure microphone permissions are granted.',
+        });
+      }
+    }
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (content.trim() && !isLoading) {
+      if (isRecording) {
+        recognitionRef.current?.stop();
+        setIsRecording(false);
+      }
       onSendMessage(content);
       setContent('');
     }
@@ -133,9 +216,20 @@ export function ChatInput({ onSendMessage, isLoading }: ChatInputProps) {
         disabled={isLoading}
       />
       <div className="flex items-center gap-1">
-        <Button type="button" size="icon" variant="ghost" className="h-8 w-8">
-          <Mic className="h-5 w-5" />
-          <span className="sr-only">Use Microphone</span>
+        <Button 
+          type="button" 
+          size="icon" 
+          variant="ghost" 
+          className="h-8 w-8" 
+          onClick={handleMicClick}
+          disabled={isLoading}
+        >
+          {isRecording ? (
+             <Square className="h-5 w-5 text-red-500 fill-red-500" />
+          ) : (
+            <Mic className="h-5 w-5" />
+          )}
+          <span className="sr-only">{isRecording ? 'Stop Recording' : 'Use Microphone'}</span>
         </Button>
         <Button
           type="submit"
