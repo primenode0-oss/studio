@@ -1,10 +1,10 @@
 'use client';
 
-import { getAIResponse, getSummary } from '@/app/actions';
+import { getAIResponse } from '@/app/actions';
 import { useChat } from '@/contexts/chat-context';
 import type { Message } from '@/lib/types';
 import { Menu, RefreshCw } from 'lucide-react';
-import React, { useState } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { v4 as uuidv4 } from 'uuid';
 import { ChatInput } from './chat-input';
 import { ChatMessages } from './chat-messages';
@@ -21,15 +21,26 @@ import { Sidebar } from './ui/sidebar';
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from './ui/sheet';
 import { useIsMobile } from '@/hooks/use-mobile';
 
-const initialMessages: Message[] = [];
-
 export function ChatLayout() {
-  const [messages, setMessages] = useState<Message[]>(initialMessages);
   const [isLoading, setIsLoading] = useState(false);
-  const { persona, temperature, topP } = useChat();
+  const { 
+    persona, 
+    temperature, 
+    topP, 
+    activeConversationId,
+    conversations,
+    addMessage,
+    startNewConversation,
+  } = useChat();
   const { toast } = useToast();
   const isMobile = useIsMobile();
 
+  const messages = useMemo(() => {
+    if (!activeConversationId) return [];
+    const activeConvo = conversations.find(c => c.id === activeConversationId);
+    return activeConvo ? activeConvo.messages : [];
+  }, [conversations, activeConversationId]);
+  
   const handleSendMessage = async (content: string) => {
     if (isLoading) return;
 
@@ -38,12 +49,14 @@ export function ChatLayout() {
       role: 'user',
       content,
     };
-    const newMessages = [...messages, newUserMessage];
-    setMessages(newMessages);
+    
+    addMessage(newUserMessage);
     setIsLoading(true);
 
+    const currentMessages = [...messages, newUserMessage];
+
     const response = await getAIResponse(
-      newMessages,
+      currentMessages,
       persona.name,
       temperature,
       topP
@@ -57,19 +70,15 @@ export function ChatLayout() {
         title: 'An error occurred',
         description: response.error,
       });
-      setMessages(messages); // Revert to previous state
+      // Logic to remove the user's message if AI fails can be added here
     } else {
       const newAssistantMessage: Message = {
         id: uuidv4(),
         role: 'assistant',
         content: response.content || '',
       };
-      setMessages((prev) => [...prev, newAssistantMessage]);
+      addMessage(newAssistantMessage);
     }
-  };
-
-  const handleNewChat = () => {
-    setMessages([]);
   };
 
   const SidebarContent = () => (
@@ -104,7 +113,7 @@ export function ChatLayout() {
           )}
 
           <h1 className="text-lg font-semibold">{persona.name}</h1>
-          <Button variant="ghost" size="icon" onClick={handleNewChat}>
+          <Button variant="ghost" size="icon" onClick={startNewConversation}>
             <RefreshCw className="h-5 w-5" />
           </Button>
         </header>

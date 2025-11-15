@@ -9,3 +9,9 @@ export interface Persona {
   name: string;
   description: string;
 }
+
+export interface Conversation {
+  id: string;
+  title: string;
+  messages: Message[];
+}
