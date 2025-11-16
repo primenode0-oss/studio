@@ -1,11 +1,14 @@
+
 'use client';
 
 import { cn } from '@/lib/utils';
 import type { Message } from '@/lib/types';
-import { Bot, User } from 'lucide-react';
+import { Bot, Check, Copy, User } from 'lucide-react';
 import { Avatar, AvatarFallback } from './ui/avatar';
 import { CodeBlock } from './code-block';
 import { useEffect, useState } from 'react';
+import { Button } from './ui/button';
+import { useToast } from '@/hooks/use-toast';
 
 interface ChatMessageProps {
   message: Message;
@@ -20,6 +23,8 @@ export function ChatMessage({ message, isLoading }: ChatMessageProps) {
   const isUser = message.role === 'user';
   const isStreaming = isLoading && !isUser;
   const [streamedContent, setStreamedContent] = useState(isStreaming ? '' : message.content);
+  const { toast } = useToast();
+  const [hasCopied, setHasCopied] = useState(false);
 
   useEffect(() => {
     if (isStreaming) {
@@ -43,13 +48,22 @@ export function ChatMessage({ message, isLoading }: ChatMessageProps) {
     }
   }, [message.content, isStreaming]);
 
+  const onCopy = () => {
+    if (navigator.clipboard) {
+      navigator.clipboard.writeText(message.content);
+      setHasCopied(true);
+      toast({ title: 'Copied to clipboard!' });
+      setTimeout(() => setHasCopied(false), 2000);
+    }
+  };
+
   const contentToDisplay = isStreaming ? streamedContent : message.content;
   const parts = contentToDisplay.split(/(```[\s\S]*?```)/g).filter(Boolean);
 
   return (
     <div
       className={cn(
-        'flex items-start gap-4',
+        'group flex items-start gap-4',
         isUser ? 'justify-end' : 'justify-start'
       )}
     >
@@ -81,6 +95,25 @@ export function ChatMessage({ message, isLoading }: ChatMessageProps) {
            {isStreaming && <BlinkingCursor />}
         </div>
       </div>
+      
+      {!isLoading && (
+        <Button
+          onClick={onCopy}
+          size="icon"
+          variant="ghost"
+          className={cn(
+            'h-8 w-8 opacity-0 group-hover:opacity-100 transition-opacity',
+            isUser ? 'order-first' : 'order-last'
+          )}
+        >
+          {hasCopied ? (
+            <Check className="h-4 w-4 text-green-500" />
+          ) : (
+            <Copy className="h-4 w-4" />
+          )}
+        </Button>
+      )}
+
 
       {isUser && (
         <Avatar className="h-8 w-8 border">
