@@ -1,7 +1,7 @@
 'use client';
 
 import { BarChart, Users, MessageSquare, Bot } from 'lucide-react';
-import React, 'useEffect, useMemo } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { useFirestore, useUser } from '@/firebase';
 import { useRouter } from 'next/navigation';
