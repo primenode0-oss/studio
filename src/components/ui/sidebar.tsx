@@ -2,12 +2,15 @@
 
 import { useChat } from '@/contexts/chat-context';
 import { cn } from '@/lib/utils';
-import { FilePenLine, MessageSquare, Shield } from 'lucide-react';
+import { FilePenLine, LogOut, MessageSquare, Shield, User as UserIcon } from 'lucide-react';
 import { Button } from './button';
 import { Logo } from '../icons';
 import { ScrollArea } from './scroll-area';
-import { useUser } from '@/firebase';
+import { useAuth, useUser } from '@/firebase';
 import Link from 'next/link';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from './dropdown-menu';
+import { Avatar, AvatarFallback } from './avatar';
+import { useRouter } from 'next/navigation';
 
 export function Sidebar() {
   const {
@@ -17,7 +20,14 @@ export function Sidebar() {
     startNewConversation,
   } = useChat();
   const { user } = useUser();
+  const auth = useAuth();
+  const router = useRouter();
   const isAdmin = user?.email === 'primenode0@gmail.com';
+
+  const handleLogout = () => {
+    auth.signOut();
+    router.push('/login');
+  }
 
   return (
     <div className="flex h-full w-full flex-col p-4 gap-4">
@@ -52,20 +62,44 @@ export function Sidebar() {
         </div>
       </ScrollArea>
 
-      {isAdmin && (
-        <div className='border-t -mx-4 pt-4'>
-            <Button
-                variant={'ghost'}
-                className="justify-start gap-3 rounded-full w-full"
-                asChild
-            >
-                <Link href="/admin">
-                    <Shield className="h-5 w-5" />
-                    <span className="truncate flex-1 text-left">Admin Dashboard</span>
-                </Link>
-            </Button>
+      <div className="mt-auto -mx-4 border-t">
+        {isAdmin && (
+            <div className='px-4 pt-4'>
+                <Button
+                    variant={'ghost'}
+                    className="justify-start gap-3 rounded-full w-full"
+                    asChild
+                >
+                    <Link href="/admin">
+                        <Shield className="h-5 w-5" />
+                        <span className="truncate flex-1 text-left">Admin Dashboard</span>
+                    </Link>
+                </Button>
+            </div>
+        )}
+        <div className="p-4">
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" className="w-full justify-start gap-3 rounded-full">
+                <Avatar className="h-8 w-8">
+                    <AvatarFallback>{user?.email?.charAt(0).toUpperCase() || 'U'}</AvatarFallback>
+                </Avatar>
+                <div className="flex flex-col items-start text-left">
+                  <p className="text-sm font-medium truncate">{user?.displayName || user?.email}</p>
+                </div>
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent className="w-64 mb-2" side="top" align="start">
+              <DropdownMenuLabel>My Account</DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onClick={handleLogout}>
+                <LogOut className="mr-2 h-4 w-4" />
+                <span>Log out</span>
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
-      )}
+      </div>
     </div>
   );
 }
