@@ -90,6 +90,9 @@ export function ChatInput({ onSendMessage, isLoading }: ChatInputProps) {
 
       recognition.onerror = (event: any) => {
         console.error('Speech recognition error:', event.error);
+        if (event.error === 'aborted') {
+          return;
+        }
         toast({
           variant: 'destructive',
           title: 'Speech Recognition Error',
