@@ -5,12 +5,13 @@ import {
   File,
   FlaskConical,
   Globe,
-  Image,
+  Image as ImageIcon,
   Lightbulb,
   Mic,
   Plus,
   Send,
   Square,
+  X,
 } from 'lucide-react';
 import React, { useState, useRef, useEffect } from 'react';
 import { Button } from './ui/button';
@@ -24,9 +25,10 @@ import {
 import { useChat } from '@/contexts/chat-context';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
+import Image from 'next/image';
 
 interface ChatInputProps {
-  onSendMessage: (content: string, mode?: string) => void;
+  onSendMessage: (content: string, mode?: string, imageUrls?: string[]) => void;
   isLoading: boolean;
 }
 
@@ -55,13 +57,14 @@ const menuItems = [
     description: 'Learn a new concept',
     mode: 'study',
   },
-  { icon: Image, title: 'Image generation', description: 'Create an image from a prompt', mode: 'image-generation' },
-  { icon: File, title: 'Add files', description: 'Analyze or summarize', mode: 'file' },
+  { icon: ImageIcon, title: 'Image generation', description: 'Create an image from a prompt', mode: 'image-generation' },
+  { icon: File, title: 'Add files/images', description: 'Analyze or summarize', mode: 'file' },
 ];
 
 export function ChatInput({ onSendMessage, isLoading }: ChatInputProps) {
   const [content, setContent] = useState('');
   const { setChatMode, setTemperature, handleFileSelect } = useChat();
+  const [imagePreviews, setImagePreviews] = useState<string[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isRecording, setIsRecording] = useState(false);
   const recognitionRef = useRef<any>(null); // Using any to avoid TS lib errors for SpeechRecognition
@@ -145,13 +148,14 @@ export function ChatInput({ onSendMessage, isLoading }: ChatInputProps) {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (content.trim() && !isLoading) {
+    if ((content.trim() || imagePreviews.length > 0) && !isLoading) {
       if (isRecording) {
-        recognitionRef.current?.stop();
+        recognitionRef.current.stop();
         setIsRecording(false);
       }
-      onSendMessage(content);
+      onSendMessage(content, 'chat', imagePreviews);
       setContent('');
+      setImagePreviews([]);
     }
   };
 
@@ -173,83 +177,122 @@ export function ChatInput({ onSendMessage, isLoading }: ChatInputProps) {
     }
   };
 
+  const onFileSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (file) {
+      if (!file.type.startsWith('image/')) {
+        handleFileSelect(event); // delegate to original handler for non-images
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const dataUri = e.target?.result as string;
+        setImagePreviews([dataUri]);
+      };
+      reader.readAsDataURL(file);
+    }
+  }
+
+  const removeImagePreview = (index: number) => {
+    setImagePreviews(previews => previews.filter((_, i) => i !== index));
+  }
+
   return (
-    <form
-      onSubmit={handleSubmit}
-      className="relative flex w-full items-center gap-2 rounded-full bg-card p-2 shadow-sm"
-    >
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button type="button" size="icon" variant="ghost" className="h-8 w-8">
-            <Plus className="h-5 w-5" />
-            <span className="sr-only">More options</span>
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="start" className="w-80 mb-2">
-          {menuItems.map((item) => (
-            <DropdownMenuItem
-              key={item.title}
-              className="gap-3 py-2"
-              onSelect={() => handleMenuItemClick(item.mode)}
-            >
-              <item.icon className="h-5 w-5 text-muted-foreground" />
-              <div>
-                <p className="font-medium leading-none">{item.title}</p>
-                <p className="text-xs text-muted-foreground">
-                  {item.description}
-                </p>
-              </div>
-            </DropdownMenuItem>
+    <div className='flex flex-col'>
+      {imagePreviews.length > 0 && (
+        <div className="mb-2 p-2 bg-card rounded-lg flex gap-2">
+          {imagePreviews.map((src, index) => (
+            <div key={index} className="relative">
+              <Image src={src} alt={`preview ${index}`} width={80} height={80} className="rounded-md object-cover" />
+              <Button 
+                size="icon" 
+                variant="destructive" 
+                className="absolute -top-2 -right-2 h-6 w-6 rounded-full"
+                onClick={() => removeImagePreview(index)}
+              >
+                <X className="h-4 w-4" />
+              </Button>
+            </div>
           ))}
-        </DropdownMenuContent>
-      </DropdownMenu>
+        </div>
+      )}
+      <form
+        onSubmit={handleSubmit}
+        className="relative flex w-full items-center gap-2 rounded-full bg-card p-2 shadow-sm"
+      >
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button type="button" size="icon" variant="ghost" className="h-8 w-8">
+              <Plus className="h-5 w-5" />
+              <span className="sr-only">More options</span>
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start" className="w-80 mb-2">
+            {menuItems.map((item) => (
+              <DropdownMenuItem
+                key={item.title}
+                className="gap-3 py-2"
+                onSelect={() => handleMenuItemClick(item.mode)}
+              >
+                <item.icon className="h-5 w-5 text-muted-foreground" />
+                <div>
+                  <p className="font-medium leading-none">{item.title}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {item.description}
+                  </p>
+                </div>
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
 
-      <input
-        type="file"
-        ref={fileInputRef}
-        onChange={handleFileSelect}
-        className="hidden"
-        accept=".txt,.pdf,.md"
-      />
+        <input
+          type="file"
+          ref={fileInputRef}
+          onChange={onFileSelect}
+          className="hidden"
+          accept=".txt,.pdf,.md,image/*"
+        />
 
-      <Input
-        value={content}
-        onChange={(e) => setContent(e.target.value)}
-        onKeyDown={handleKeyDown}
-        placeholder="Ask anything..."
-        className="flex-1 border-0 bg-transparent px-2 text-base focus-visible:ring-0 focus-visible:ring-offset-0"
-        disabled={isLoading}
-      />
-      <div className="flex items-center gap-1">
-        <Button 
-          type="button" 
-          size="icon" 
-          variant="ghost" 
-          className="h-8 w-8" 
-          onClick={handleMicClick}
+        <Input
+          value={content}
+          onChange={(e) => setContent(e.target.value)}
+          onKeyDown={handleKeyDown}
+          placeholder={imagePreviews.length > 0 ? "Ask about the image..." : "Ask anything..."}
+          className="flex-1 border-0 bg-transparent px-2 text-base focus-visible:ring-0 focus-visible:ring-offset-0"
           disabled={isLoading}
-        >
-          {isRecording ? (
-             <Square className="h-5 w-5 text-red-500 fill-red-500" />
-          ) : (
-            <Mic className="h-5 w-5" />
-          )}
-          <span className="sr-only">{isRecording ? 'Stop Recording' : 'Use Microphone'}</span>
-        </Button>
-        <Button
-          type="submit"
-          size="icon"
-          className="h-8 w-8 bg-primary text-primary-foreground"
-          disabled={isLoading || !content.trim()}
-        >
-          {isLoading ? (
-            <div className="h-4 w-4 animate-spin rounded-full border-2 border-background border-t-transparent" />
-          ) : (
-            <Send className="h-4 w-4" />
-          )}
-          <span className="sr-only">Send</span>
-        </Button>
-      </div>
-    </form>
+        />
+        <div className="flex items-center gap-1">
+          <Button 
+            type="button" 
+            size="icon" 
+            variant="ghost" 
+            className="h-8 w-8" 
+            onClick={handleMicClick}
+            disabled={isLoading}
+          >
+            {isRecording ? (
+              <Square className="h-5 w-5 text-red-500 fill-red-500" />
+            ) : (
+              <Mic className="h-5 w-5" />
+            )}
+            <span className="sr-only">{isRecording ? 'Stop Recording' : 'Use Microphone'}</span>
+          </Button>
+          <Button
+            type="submit"
+            size="icon"
+            className="h-8 w-8 bg-primary text-primary-foreground"
+            disabled={isLoading || (!content.trim() && imagePreviews.length === 0)}
+          >
+            {isLoading ? (
+              <div className="h-4 w-4 animate-spin rounded-full border-2 border-background border-t-transparent" />
+            ) : (
+              <Send className="h-4 w-4" />
+            )}
+            <span className="sr-only">Send</span>
+          </Button>
+        </div>
+      </form>
+    </div>
   );
 }

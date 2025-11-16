@@ -8,6 +8,7 @@ import { generateImage } from '@/ai/flows/generate-image-flow';
 import type { Message } from '@/lib/types';
 import { z } from 'zod';
 import { ai } from '@/ai/genkit';
+import { MessageData } from 'genkit';
 
 
 export async function getAIResponse(
@@ -69,30 +70,45 @@ export async function getSummary(messages: Message[]) {
     }
 }
 
-export async function analyzeFile(fileDataUri: string, prompt: string) {
+export async function analyzeFile(messages: Message[]) {
   const analyzeFileFlow = ai.defineFlow(
     {
       name: 'analyzeFileFlow',
-      inputSchema: z.object({
-        fileDataUri: z.string(),
-        prompt: z.string(),
-      }),
+      inputSchema: z.any(),
       outputSchema: z.string(),
     },
-    async (input) => {
+    async (messages) => {
+      const imageRegex = /!\[.*?\]\((data:image\/[a-zA-Z]+;base64,[^)]+)\)/g;
+      
+      const latestMessage = messages[messages.length - 1];
+      
+      const promptParts: MessageData[] = [];
+      const images: string[] = [];
+      const textContent = latestMessage.content.replace(imageRegex, (_: any, imageUrl: string) => {
+          images.push(imageUrl);
+          return '';
+      }).trim();
+
+      images.forEach(url => {
+        promptParts.push({ media: { url } });
+      });
+
+      if (textContent) {
+          promptParts.push({ text: textContent });
+      } else if (images.length > 0) {
+          promptParts.push({ text: "Describe this image." });
+      }
+
       const llmResponse = await ai.generate({
-        prompt: `Analyze this document and respond to the following prompt: "${input.prompt}". Document: {{media url=fileDataUri}}`,
-        model: 'googleai/gemini-2.5-flash',
-        input: {
-          fileDataUri: input.fileDataUri,
-        },
+        prompt: promptParts,
+        model: 'googleai/gemini-pro-vision',
       });
       return llmResponse.text;
     }
   );
 
   try {
-    const result = await analyzeFileFlow({ fileDataUri, prompt });
+    const result = await analyzeFileFlow(messages);
     return { content: result };
   } catch (error) {
     console.error('Error analyzing file:', error);

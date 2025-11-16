@@ -5,7 +5,7 @@ import type { Message } from '@/lib/types';
 import { Bot, Check, Copy, User } from 'lucide-react';
 import { Avatar, AvatarFallback } from './ui/avatar';
 import { CodeBlock } from './code-block';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useMemo } from 'react';
 import { Button } from './ui/button';
 import { useToast } from '@/hooks/use-toast';
 import Image from 'next/image';
@@ -22,24 +22,34 @@ const BlinkingCursor = () => (
 
 export function ChatMessage({ message, isStreaming, onStreamComplete }: ChatMessageProps) {
   const isUser = message.role === 'user';
-  const [streamedContent, setStreamedContent] = useState(isStreaming ? '' : message.content);
   const { toast } = useToast();
   const [hasCopied, setHasCopied] = useState(false);
 
+  // Regex to extract all markdown image syntaxes
+  const imageRegex = /!\[.*?\]\((data:image\/[a-zA-Z]+;base64,[^)]+)\)/g;
+
+  const { textContent, images } = useMemo(() => {
+    const images: string[] = [];
+    const textContent = message.content.replace(imageRegex, (match, imageUrl) => {
+      images.push(imageUrl);
+      return ''; // Remove image markdown from text
+    }).trim();
+    return { textContent, images };
+  }, [message.content]);
+
+  const [streamedContent, setStreamedContent] = useState(isStreaming ? '' : textContent);
+
   useEffect(() => {
     if (isStreaming && !isUser) {
-      // Don't stream images
-      if (message.content.startsWith('![')) {
-        setStreamedContent(message.content);
-        if (onStreamComplete) {
-            onStreamComplete();
-        }
+      if (textContent.length === 0) {
+        setStreamedContent('');
+        if (onStreamComplete) onStreamComplete();
         return;
       }
-
+      
       setStreamedContent('');
       let currentContent = '';
-      const words = message.content.split(/(\s+)/); // Split by spaces and keep them
+      const words = textContent.split(/(\s+)/); // Split by spaces and keep them
       let wordIndex = 0;
       const interval = setInterval(() => {
         if (wordIndex < words.length) {
@@ -55,38 +65,23 @@ export function ChatMessage({ message, isStreaming, onStreamComplete }: ChatMess
       }, 20); // Adjust typing speed here
 
       return () => clearInterval(interval);
+    } else if (!isStreaming) {
+      setStreamedContent(textContent);
     }
-  }, [message.content, isStreaming, onStreamComplete, isUser]);
+  }, [textContent, isStreaming, onStreamComplete, isUser]);
 
   const onCopy = () => {
     if (navigator.clipboard) {
-      navigator.clipboard.writeText(message.content);
+      navigator.clipboard.writeText(textContent);
       setHasCopied(true);
       toast({ title: 'Copied to clipboard!' });
       setTimeout(() => setHasCopied(false), 2000);
     }
   };
 
-  const contentToDisplay = isStreaming ? streamedContent : message.content;
-  
-  // Regex to check for markdown image syntax ![alt](src)
-  const imageRegex = /!\[.*?\]\((.*?)\)/;
-  const imageMatch = contentToDisplay.match(imageRegex);
+  const contentToDisplay = isStreaming && !isUser ? streamedContent : textContent;
 
-
-  const renderContent = () => {
-    if (imageMatch) {
-      const imageUrl = imageMatch[1];
-      return (
-        <Image 
-            src={imageUrl} 
-            alt={imageMatch[0]} 
-            width={512} 
-            height={512} 
-            className="rounded-lg"
-        />
-      );
-    }
+  const renderTextContent = () => {
     const parts = contentToDisplay.split(/(```[\s\S]*?```)/g).filter(Boolean);
     return (
         <>
@@ -98,7 +93,7 @@ export function ChatMessage({ message, isStreaming, onStreamComplete }: ChatMess
                 }
                 return <span key={index} dangerouslySetInnerHTML={{ __html: part.replace(/\n/g, '<br />') }} />;
             })}
-            {isStreaming && !imageMatch && <BlinkingCursor />}
+            {isStreaming && !isUser && <BlinkingCursor />}
         </>
     );
   }
@@ -126,17 +121,35 @@ export function ChatMessage({ message, isStreaming, onStreamComplete }: ChatMess
             : 'bg-card text-card-foreground'
         )}
       >
-        <div className="prose prose-sm prose-invert max-w-none break-words">
-          {renderContent()}
+        <div className="prose prose-sm prose-invert max-w-none break-words space-y-4">
+            {images.length > 0 && (
+              <div className="flex flex-wrap gap-2">
+                {images.map((src, index) => (
+                    <Image 
+                        key={index}
+                        src={src} 
+                        alt={`uploaded content ${index}`}
+                        width={isUser ? 100 : 200}
+                        height={isUser ? 100 : 200}
+                        className="rounded-lg object-cover"
+                    />
+                ))}
+              </div>
+            )}
+            {contentToDisplay && renderTextContent()}
+            {!contentToDisplay && isStreaming && <BlinkingCursor />}
         </div>
       </div>
       
-      {!isStreaming && !isUser && (
+      {!isStreaming && textContent && (
         <Button
           onClick={onCopy}
           size="icon"
           variant="ghost"
-          className="h-8 w-8 opacity-0 group-hover:opacity-100 transition-opacity"
+          className={cn(
+            "h-8 w-8 opacity-0 group-hover:opacity-100 transition-opacity",
+            isUser && 'order-first'
+          )}
         >
           {hasCopied ? (
             <Check className="h-4 w-4 text-green-500" />
@@ -145,22 +158,6 @@ export function ChatMessage({ message, isStreaming, onStreamComplete }: ChatMess
           )}
         </Button>
       )}
-      
-      {isUser && (
-        <Button
-          onClick={onCopy}
-          size="icon"
-          variant="ghost"
-          className="h-8 w-8 opacity-0 group-hover:opacity-100 transition-opacity order-first"
-        >
-          {hasCopied ? (
-            <Check className="h-4 w-4 text-green-500" />
-          ) : (
-            <Copy className="h-4 w-4" />
-          )}
-        </Button>
-      )}
-
 
       {isUser && (
         <Avatar className="h-8 w-8 border">

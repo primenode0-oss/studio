@@ -56,35 +56,42 @@ export function ChatLayout() {
     return activeConvo ? activeConvo.messages : [];
   }, [conversations, activeConversationId]);
   
-  const handleSendMessage = async (content: string) => {
+  const handleSendMessage = async (content: string, mode?: string, imageUrls?: string[]) => {
     if (isAiTyping) return;
-  
+    
+    let messageContent = content;
+    if (imageUrls && imageUrls.length > 0) {
+      const imageMarkdown = imageUrls.map(url => `![Uploaded Image](${url})`).join('\n');
+      messageContent = `${imageMarkdown}\n${content}`;
+    }
+
     const newUserMessage: Message = {
       id: uuidv4(),
       role: 'user',
-      content,
+      content: messageContent,
     };
     
-    // addMessage will either add to an existing convo or create a new one and return the ID.
     const conversationIdForAIReply = addMessage(newUserMessage);
 
     setIsAiTyping(true);
   
     let response;
     try {
-      // We can now immediately get the up-to-date conversation.
       const activeConvo = getActiveConversation();
       const currentMessages = activeConvo ? activeConvo.messages : [newUserMessage];
 
-      if (chatMode === 'file' && fileForAnalysis) {
-        response = await analyzeFile(fileForAnalysis.dataUri, content);
+      const effectiveChatMode = imageUrls && imageUrls.length > 0 ? 'file' : chatMode;
+
+      if (effectiveChatMode === 'file' && (fileForAnalysis || (imageUrls && imageUrls.length > 0))) {
+        // The `analyzeFile` action can now handle images passed in the message content
+        response = await analyzeFile(currentMessages);
       } else {
         response = await getAIResponse(
           currentMessages,
           persona.name,
           temperature,
           topP,
-          chatMode
+          effectiveChatMode
         );
       }
 
@@ -94,7 +101,6 @@ export function ChatLayout() {
           title: 'An error occurred',
           description: response.error,
         });
-        setIsAiTyping(false);
       } else {
         const newAssistantMessage: Message = {
           id: uuidv4(),
@@ -110,7 +116,7 @@ export function ChatLayout() {
         description: 'Something went wrong while getting the response.',
       });
     } finally {
-        setIsAiTyping(false); // This will be set by onStreamComplete now
+        setIsAiTyping(false);
         setChatMode('chat');
     }
   };
