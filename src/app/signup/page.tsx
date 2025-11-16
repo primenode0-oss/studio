@@ -1,3 +1,4 @@
+
 'use client';
 
 import { Button } from '@/components/ui/button';
@@ -19,7 +20,8 @@ import {
 import { useRouter } from 'next/navigation';
 import React, { useEffect, useState } from 'react';
 import { useToast } from '@/hooks/use-toast';
-import { GoogleAuthProvider, signInWithPopup } from 'firebase/auth';
+import { GoogleAuthProvider, signInWithPopup, RecaptchaVerifier, signInWithPhoneNumber, ConfirmationResult } from 'firebase/auth';
+import { Phone } from 'lucide-react';
 
 function GoogleIcon() {
     return (
@@ -36,6 +38,11 @@ export default function SignUpPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [phoneNumber, setPhoneNumber] = useState('');
+  const [verificationCode, setVerificationCode] = useState('');
+  const [confirmationResult, setConfirmationResult] = useState<ConfirmationResult | null>(null);
+  const [authView, setAuthView] = useState<'email' | 'phone'>('email');
+
   const auth = useAuth();
   const router = useRouter();
   const { toast } = useToast();
@@ -46,6 +53,53 @@ export default function SignUpPage() {
       router.push('/');
     }
   }, [user, isUserLoading, router]);
+
+  const setupRecaptcha = () => {
+    if (!auth) return;
+    if (!(window as any).recaptchaVerifier) {
+      (window as any).recaptchaVerifier = new RecaptchaVerifier(auth, 'recaptcha-container', {
+        'size': 'invisible',
+        'callback': (response: any) => {
+          // reCAPTCHA solved, allow signInWithPhoneNumber.
+        }
+      });
+    }
+  }
+
+  const handlePhoneSignUp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!phoneNumber) {
+      toast({ variant: 'destructive', title: 'Phone number is required.' });
+      return;
+    }
+    setupRecaptcha();
+    const appVerifier = (window as any).recaptchaVerifier;
+    try {
+      const result = await signInWithPhoneNumber(auth, phoneNumber, appVerifier);
+      setConfirmationResult(result);
+      toast({ title: 'Verification code sent!' });
+    } catch (error: any) {
+      console.error(error);
+      toast({ variant: 'destructive', title: 'Failed to send code', description: error.message });
+       appVerifier.render().then((widgetId: any) => {
+        grecaptcha.reset(widgetId);
+      });
+    }
+  };
+
+  const handleVerifyCode = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!verificationCode || !confirmationResult) {
+      toast({ variant: 'destructive', title: 'Verification code is required.' });
+      return;
+    }
+    try {
+      await confirmationResult.confirm(verificationCode);
+      router.push('/');
+    } catch (error: any) {
+      toast({ variant: 'destructive', title: 'Invalid code', description: error.message });
+    }
+  };
 
   const handleSignUp = (e: React.FormEvent) => {
     e.preventDefault();
@@ -84,6 +138,7 @@ export default function SignUpPage() {
 
   return (
     <div className="flex h-screen w-full flex-col items-center justify-center bg-background">
+      <div id="recaptcha-container"></div>
       <Card className="w-full max-w-sm">
         <CardHeader className="text-center">
         <div className="flex justify-center mb-4">
@@ -91,70 +146,119 @@ export default function SignUpPage() {
           </div>
           <CardTitle className="text-2xl">Create an account</CardTitle>
           <CardDescription>
-            Enter your details below to create your account
+            {authView === 'email' ? 'Enter your details below to create your account' : 'Enter your phone number'}
           </CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4">
-          <Button variant="outline" className="w-full" onClick={handleGoogleSignIn}>
-             <GoogleIcon /> Continue with Google
-          </Button>
+        {authView === 'email' && !confirmationResult && (
+            <>
+                <Button variant="outline" className="w-full" onClick={handleGoogleSignIn}>
+                    <GoogleIcon /> Continue with Google
+                </Button>
+                <Button variant="outline" className="w-full" onClick={() => setAuthView('phone')}>
+                    <Phone /> Continue with Phone
+                </Button>
 
-          <div className="relative">
-            <div className="absolute inset-0 flex items-center">
-              <span className="w-full border-t" />
-            </div>
-            <div className="relative flex justify-center text-xs uppercase">
-              <span className="bg-background px-2 text-muted-foreground">
-                OR
-              </span>
-            </div>
-          </div>
-          <form onSubmit={handleSignUp} className="grid gap-4">
-            <div className="grid gap-2">
-              <Label htmlFor="email">Email</Label>
-              <Input
-                id="email"
-                type="email"
-                placeholder="m@example.com"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-              />
-            </div>
-            <div className="grid gap-2">
-              <Label htmlFor="password">Password</Label>
-              <Input 
-                id="password" 
-                type="password" 
-                required 
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-              />
-            </div>
-            <div className="grid gap-2">
-              <Label htmlFor="confirm-password">Confirm Password</Label>
-              <Input
-                id="confirm-password"
-                type="password"
-                required
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-              />
-            </div>
-            <Button type="submit" className="w-full">
-              Sign up
-            </Button>
-          </form>
+                <div className="relative">
+                    <div className="absolute inset-0 flex items-center">
+                    <span className="w-full border-t" />
+                    </div>
+                    <div className="relative flex justify-center text-xs uppercase">
+                    <span className="bg-background px-2 text-muted-foreground">
+                        OR
+                    </span>
+                    </div>
+                </div>
+                <form onSubmit={handleSignUp} className="grid gap-4">
+                    <div className="grid gap-2">
+                    <Label htmlFor="email">Email</Label>
+                    <Input
+                        id="email"
+                        type="email"
+                        placeholder="m@example.com"
+                        required
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                    />
+                    </div>
+                    <div className="grid gap-2">
+                    <Label htmlFor="password">Password</Label>
+                    <Input 
+                        id="password" 
+                        type="password" 
+                        required 
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                    />
+                    </div>
+                    <div className="grid gap-2">
+                    <Label htmlFor="confirm-password">Confirm Password</Label>
+                    <Input
+                        id="confirm-password"
+                        type="password"
+                        required
+                        value={confirmPassword}
+                        onChange={(e) => setConfirmPassword(e.target.value)}
+                    />
+                    </div>
+                    <Button type="submit" className="w-full">
+                    Sign up
+                    </Button>
+                </form>
+            </>
+        )}
+
+        {authView === 'phone' && !confirmationResult && (
+            <form onSubmit={handlePhoneSignUp} className="grid gap-4">
+              <div className="grid gap-2">
+                <Label htmlFor="phone">Phone Number</Label>
+                <Input
+                  id="phone"
+                  type="tel"
+                  placeholder="+1 555-555-5555"
+                  required
+                  value={phoneNumber}
+                  onChange={(e) => setPhoneNumber(e.target.value)}
+                />
+              </div>
+              <Button type="submit" className="w-full">Send Verification Code</Button>
+              <Button variant="link" onClick={() => setAuthView('email')}>Back to email signup</Button>
+            </form>
+        )}
+
+        {confirmationResult && (
+            <form onSubmit={handleVerifyCode} className="grid gap-4">
+              <div className="grid gap-2">
+                <Label htmlFor="code">Verification Code</Label>
+                <Input
+                  id="code"
+                  type="text"
+                  placeholder="Enter 6-digit code"
+                  required
+                  value={verificationCode}
+                  onChange={(e) => setVerificationCode(e.target.value)}
+                />
+              </div>
+              <Button type="submit" className="w-full">Verify & Sign Up</Button>
+              <Button variant="link" onClick={() => { setConfirmationResult(null); setPhoneNumber(''); }}>Back</Button>
+            </form>
+          )}
+
         </CardContent>
-        <CardFooter className="flex justify-center">
-          <p className="text-sm text-muted-foreground">
-            Already have an account?{' '}
-            <Button variant="link" className="p-0 h-auto" asChild>
-                <a href="/login">Log in</a>
-            </Button>
-          </p>
-        </CardFooter>
+        {authView === 'email' && !confirmationResult && (
+            <CardFooter className="flex justify-center">
+            <p className="text-sm text-muted-foreground">
+                Already have an account?{' '}
+                <Button variant="link" className="p-0 h-auto" asChild>
+                    <a href="/login">Log in</a>
+                </Button>
+            </p>
+            </CardFooter>
+        )}
       </Card>
     </div>
   );
 }
+
+
+    
