@@ -52,7 +52,7 @@ export function ChatMessage({ message, isStreaming, onStreamComplete }: ChatMess
             onStreamComplete();
           }
         }
-      }, 50); // Adjust typing speed here
+      }, 20); // Adjust typing speed here
 
       return () => clearInterval(interval);
     }
@@ -122,8 +122,8 @@ export function ChatMessage({ message, isStreaming, onStreamComplete }: ChatMess
         className={cn(
           'max-w-[80%] rounded-lg px-4 py-3 text-sm shadow-sm',
           isUser
-            ? 'bg-secondary text-secondary-foreground'
-            : 'bg-transparent'
+            ? 'bg-primary text-primary-foreground'
+            : 'bg-card text-card-foreground'
         )}
       >
         <div className="prose prose-sm prose-invert max-w-none break-words">
