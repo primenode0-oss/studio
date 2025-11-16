@@ -5,7 +5,7 @@ import { getAIResponse, analyzeFile } from '@/app/actions';
 import { useChat } from '@/contexts/chat-context';
 import type { Message } from '@/lib/types';
 import { Menu, RefreshCw } from 'lucide-react';
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { v4 as uuidv4 } from 'uuid';
 import { ChatInput } from './chat-input';
 import { ChatMessages } from './chat-messages';
@@ -36,16 +36,20 @@ export function ChatLayout() {
     addMessage,
     startNewConversation,
     setFileForAnalysis,
-    fileForAnalysis
+    fileForAnalysis,
+    getActiveConversation
   } = useChat();
   const { toast } = useToast();
   const isMobile = useIsMobile();
+  const currentConversationId = useRef(activeConversationId);
+  currentConversationId.current = activeConversationId;
 
   useEffect(() => {
     if (fileForAnalysis) {
       handleSendMessage(`Analyze the attached file and ${fileForAnalysis.prompt || 'summarize it'}.`);
       setFileForAnalysis(null);
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fileForAnalysis]);
 
   const messages = useMemo(() => {
@@ -56,57 +60,65 @@ export function ChatLayout() {
   
   const handleSendMessage = async (content: string) => {
     if (isAiTyping) return;
-
+  
+    const conversationIdBeforeSending = currentConversationId.current;
+  
     const newUserMessage: Message = {
       id: uuidv4(),
       role: 'user',
       content,
     };
     
-    addMessage(newUserMessage);
+    addMessage(newUserMessage, conversationIdBeforeSending || undefined);
     setIsAiTyping(true);
-
-    let response;
-    try {
-      const currentMessages = [...messages, newUserMessage];
-      if (chatMode === 'file' && fileForAnalysis) {
-        response = await analyzeFile(fileForAnalysis.dataUri, content);
-      } else {
-        response = await getAIResponse(
-          currentMessages,
-          persona.name,
-          temperature,
-          topP,
-          chatMode
-        );
-      }
-
-      if (response.error) {
+  
+    // We need to wait for state to update to get the new conversation ID
+    // A short timeout is a pragmatic way to do this.
+    setTimeout(async () => {
+      const activeConvo = getActiveConversation();
+      const currentMessages = activeConvo ? activeConvo.messages : [newUserMessage];
+      const conversationIdForAIReply = activeConvo?.id;
+  
+      let response;
+      try {
+        if (chatMode === 'file' && fileForAnalysis) {
+          response = await analyzeFile(fileForAnalysis.dataUri, content);
+        } else {
+          response = await getAIResponse(
+            currentMessages,
+            persona.name,
+            temperature,
+            topP,
+            chatMode
+          );
+        }
+  
+        if (response.error) {
+          toast({
+            variant: 'destructive',
+            title: 'An error occurred',
+            description: response.error,
+          });
+          setIsAiTyping(false);
+        } else {
+          const newAssistantMessage: Message = {
+            id: uuidv4(),
+            role: 'assistant',
+            content: response.content || '',
+          };
+          addMessage(newAssistantMessage, conversationIdForAIReply);
+        }
+      } catch (error) {
         toast({
           variant: 'destructive',
           title: 'An error occurred',
-          description: response.error,
+          description: 'Something went wrong while getting the response.',
         });
         setIsAiTyping(false);
-      } else {
-        const newAssistantMessage: Message = {
-          id: uuidv4(),
-          role: 'assistant',
-          content: response.content || '',
-        };
-        addMessage(newAssistantMessage);
-        // The typing animation will start, and onStreamComplete will set isAiTyping to false
       }
-    } catch (error) {
-      toast({
-        variant: 'destructive',
-        title: 'An error occurred',
-        description: 'Something went wrong while getting the response.',
-      });
-      setIsAiTyping(false);
-    }
-    
-    setChatMode('chat'); 
+      
+      setChatMode('chat');
+    }, 100);
   };
 
   const handleStreamComplete = useCallback(() => {

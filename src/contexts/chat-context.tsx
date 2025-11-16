@@ -1,3 +1,4 @@
+
 'use client';
 
 import type { Persona, Conversation, Message } from '@/lib/types';
@@ -20,13 +21,14 @@ interface ChatContextProps {
   conversations: Conversation[];
   activeConversationId: string | null;
   setActiveConversationId: (id: string | null) => void;
-  addMessage: (message: Message) => void;
+  addMessage: (message: Message, conversationId?: string) => void;
   startNewConversation: () => void;
   chatMode: string;
   setChatMode: (mode: string) => void;
   handleFileSelect: (event: React.ChangeEvent<HTMLInputElement>) => void;
   fileForAnalysis: FileForAnalysis | null;
   setFileForAnalysis: (file: FileForAnalysis | null) => void;
+  getActiveConversation: () => Conversation | undefined;
 }
 
 const ChatContext = React.createContext<ChatContextProps | undefined>(
@@ -64,14 +66,19 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
   const [activeConversationId, setActiveConversationId] = React.useState<string | null>(null);
   const [chatMode, setChatMode] = React.useState('chat'); // 'chat', 'thinking', 'deep-research', 'web-search', 'study', 'file'
   const [fileForAnalysis, setFileForAnalysis] = React.useState<FileForAnalysis | null>(null);
+  const activeConversationIdRef = React.useRef(activeConversationId);
+  React.useEffect(() => {
+    activeConversationIdRef.current = activeConversationId;
+  }, [activeConversationId]);
 
   const startNewConversation = () => {
     setActiveConversationId(null);
   };
   
-  const addMessage = (message: Message) => {
+  const addMessage = (message: Message, conversationId?: string) => {
+    const targetConversationId = conversationId || activeConversationIdRef.current;
     setConversations(prev => {
-      if (!activeConversationId) {
+      if (!targetConversationId) {
         const newConversationId = uuidv4();
         const title = message.content.substring(0, 30);
         const newConversation: Conversation = {
@@ -84,13 +91,17 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
       }
 
       return prev.map(convo => {
-        if (convo.id === activeConversationId) {
+        if (convo.id === targetConversationId) {
           return { ...convo, messages: [...convo.messages, message] };
         }
         return convo;
       });
     });
   }
+
+  const getActiveConversation = () => {
+    return conversations.find(c => c.id === activeConversationId);
+  };
 
   const handleFileSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -124,7 +135,8 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
     setChatMode,
     handleFileSelect,
     fileForAnalysis,
-    setFileForAnalysis
+    setFileForAnalysis,
+    getActiveConversation,
   };
 
   return <ChatContext.Provider value={value}>{children}</ChatContext.Provider>;
