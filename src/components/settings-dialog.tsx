@@ -1,13 +1,14 @@
 'use client';
 
 import {
-  Archive,
-  Bell,
+  Globe,
+  Moon,
+  Rocket,
+  Vibrate,
+  SpellCheck,
+  Map,
   ChevronRight,
-  Database,
-  Mail,
-  Shield,
-  User as UserIcon,
+  ChevronsUpDown,
   X,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -19,42 +20,35 @@ import {
   DialogClose,
 } from '@/components/ui/dialog';
 import { useUser } from '@/firebase';
+import { Switch } from './ui/switch';
+import { Separator } from './ui/separator';
 
 interface SettingsDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }
 
+interface SettingRowProps {
+  icon: React.ElementType;
+  title: string;
+  control: React.ReactNode;
+}
+
+const SettingRow: React.FC<SettingRowProps> = ({ icon: Icon, title, control }) => (
+  <div className="flex items-center justify-between p-3">
+    <div className="flex items-center gap-3">
+      <Icon className="h-5 w-5 text-muted-foreground" />
+      <span className="text-sm">{title}</span>
+    </div>
+    <div className="flex items-center gap-2 text-sm text-muted-foreground">
+      {control}
+    </div>
+  </div>
+);
+
+
 export function SettingsDialog({ open, onOpenChange }: SettingsDialogProps) {
   const { user } = useUser();
-
-  const settingsItems = [
-    {
-      title: 'Personalization',
-      icon: UserIcon,
-      group: 'personalization',
-    },
-    {
-      title: 'Notifications',
-      icon: Bell,
-      group: 'personalization',
-    },
-    {
-      title: 'Data controls',
-      icon: Database,
-      group: 'data',
-    },
-    {
-      title: 'Archived chats',
-      icon: Archive,
-      group: 'data',
-    },
-    {
-      title: 'Security',
-      icon: Shield,
-      group: 'data',
-    },
-  ];
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -68,48 +62,60 @@ export function SettingsDialog({ open, onOpenChange }: SettingsDialogProps) {
           </DialogClose>
         </DialogHeader>
 
-        <div className="p-6 space-y-8">
+        <div className="p-2 space-y-4">
           <div>
-            <h3 className="text-sm font-semibold text-muted-foreground mb-3 px-2">
-              Account
+            <h3 className="text-sm font-semibold text-muted-foreground mb-1 px-3 pt-2">
+              App
             </h3>
-            <div className="flex items-center gap-3 rounded-lg bg-card p-3 border">
-              <Mail className="h-5 w-5 text-muted-foreground" />
-              <span className="text-sm flex-1">{user?.email}</span>
+            <div className="rounded-lg border bg-card text-card-foreground">
+                <SettingRow 
+                    icon={Globe} 
+                    title="App language" 
+                    control={<><span className="text-foreground">English</span><ChevronRight className="h-4 w-4" /></>}
+                />
+                <Separator />
+                <SettingRow 
+                    icon={Moon} 
+                    title="Appearance" 
+                    control={<><span className="text-foreground">System</span><ChevronsUpDown className="h-4 w-4" /></>}
+                />
+                <Separator />
+                <SettingRow 
+                    icon={Rocket} 
+                    title="Accent color" 
+                    control={<><div className="h-2 w-2 rounded-full bg-primary mr-1"></div><span className="text-foreground">Default</span></>}
+                />
+                <Separator />
+                <SettingRow 
+                    icon={Vibrate} 
+                    title="Haptic feedback" 
+                    control={<Switch defaultChecked />}
+                />
+                <Separator />
+                <SettingRow 
+                    icon={SpellCheck} 
+                    title="Correct spelling automatically" 
+                    control={<Switch defaultChecked />}
+                />
+                <Separator />
+                <SettingRow 
+                    icon={Map} 
+                    title="Map provider" 
+                    control={<><span className="text-foreground">Apple Maps</span><ChevronsUpDown className="h-4 w-4" /></>}
+                />
             </div>
           </div>
 
           <div>
-            <div className="rounded-lg border bg-card">
-              {settingsItems
-                .filter((item) => item.group === 'personalization')
-                .map((item, index) => (
-                  <button
-                    key={item.title}
-                    className={`flex w-full items-center gap-3 p-3 text-sm text-left ${index === 0 ? '' : 'border-t'}`}
-                  >
-                    <item.icon className="h-5 w-5 text-muted-foreground" />
-                    <span className="flex-1">{item.title}</span>
-                    <ChevronRight className="h-5 w-5 text-muted-foreground" />
-                  </button>
-                ))}
-            </div>
-          </div>
-
-          <div>
-            <div className="rounded-lg border bg-card">
-              {settingsItems
-                .filter((item) => item.group === 'data')
-                .map((item, index) => (
-                  <button
-                    key={item.title}
-                    className={`flex w-full items-center gap-3 p-3 text-sm text-left ${index === 0 ? '' : 'border-t'}`}
-                  >
-                    <item.icon className="h-5 w-5 text-muted-foreground" />
-                    <span className="flex-1">{item.title}</span>
-                    <ChevronRight className="h-5 w-5 text-muted-foreground" />
-                  </button>
-                ))}
+            <h3 className="text-sm font-semibold text-muted-foreground mb-1 px-3">
+              Speech
+            </h3>
+            <div className="rounded-lg border bg-card text-card-foreground">
+                <SettingRow 
+                    icon={Globe} 
+                    title="Main language"
+                    control={<ChevronsUpDown className="h-4 w-4" />}
+                />
             </div>
           </div>
         </div>
