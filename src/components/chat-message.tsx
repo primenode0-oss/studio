@@ -5,14 +5,46 @@ import type { Message } from '@/lib/types';
 import { Bot, User } from 'lucide-react';
 import { Avatar, AvatarFallback } from './ui/avatar';
 import { CodeBlock } from './code-block';
+import { useEffect, useState } from 'react';
 
 interface ChatMessageProps {
   message: Message;
+  isLoading: boolean;
 }
 
-export function ChatMessage({ message }: ChatMessageProps) {
+const BlinkingCursor = () => (
+  <span className="animate-blink font-medium text-foreground">|</span>
+);
+
+export function ChatMessage({ message, isLoading }: ChatMessageProps) {
   const isUser = message.role === 'user';
-  const parts = message.content.split(/(```[\s\S]*?```)/g).filter(Boolean);
+  const isStreaming = isLoading && !isUser;
+  const [streamedContent, setStreamedContent] = useState(isStreaming ? '' : message.content);
+
+  useEffect(() => {
+    if (isStreaming) {
+      setStreamedContent('');
+      let currentContent = '';
+      const words = message.content.split(' ');
+      let wordIndex = 0;
+      const interval = setInterval(() => {
+        if (wordIndex < words.length) {
+          currentContent += (wordIndex > 0 ? ' ' : '') + words[wordIndex];
+          setStreamedContent(currentContent);
+          wordIndex++;
+        } else {
+          clearInterval(interval);
+        }
+      }, 50); // Adjust typing speed here
+
+      return () => clearInterval(interval);
+    } else {
+        setStreamedContent(message.content);
+    }
+  }, [message.content, isStreaming]);
+
+  const contentToDisplay = isStreaming ? streamedContent : message.content;
+  const parts = contentToDisplay.split(/(```[\s\S]*?```)/g).filter(Boolean);
 
   return (
     <div
@@ -44,11 +76,9 @@ export function ChatMessage({ message }: ChatMessageProps) {
               const code = part.replace(/```\w*\n|```/g, '');
               return <CodeBlock key={index} language={language} code={code} />;
             }
-            // Basic markdown for bold and lists
-            let content: React.ReactNode = part;
-            return <div key={index} dangerouslySetInnerHTML={{ __html: part.replace(/\n/g, '<br />') }} />;
-
+            return <span key={index} dangerouslySetInnerHTML={{ __html: part.replace(/\n/g, '<br />') }} />;
           })}
+           {isStreaming && <BlinkingCursor />}
         </div>
       </div>
 
