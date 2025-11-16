@@ -77,20 +77,17 @@ const analyzeFileFlow = ai.defineFlow(
     outputSchema: z.string(),
   },
   async (messages) => {
-    const imageRegex = /!\[.*?\]\((data:image\/[a-zA-Z]+;base64,[^)]+)\)/g;
-    
     const latestMessage = messages[messages.length - 1];
     
-    const promptParts: MessageData[] = [];
+    const imageRegex = /!\[.*?\]\((data:image\/[a-zA-Z]+;base64,[^)]+)\)/g;
     const images: string[] = [];
-    
-    // Use a function to avoid ReferenceError with block-scoped variable
-    const replaceCallback = (_: any, imageUrl: string): string => {
-        images.push(imageUrl);
-        return '';
-    };
+    let match;
+    while((match = imageRegex.exec(latestMessage.content)) !== null) {
+      images.push(match[1]);
+    }
+    const textContent = latestMessage.content.replace(imageRegex, '').trim();
 
-    const textContent = latestMessage.content.replace(imageRegex, replaceCallback).trim();
+    const promptParts: MessageData[] = [];
 
     images.forEach(url => {
       promptParts.push({ media: { url } });
