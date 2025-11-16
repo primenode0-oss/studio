@@ -2,10 +2,12 @@
 
 import { useChat } from '@/contexts/chat-context';
 import { cn } from '@/lib/utils';
-import { FilePenLine, MessageSquare } from 'lucide-react';
+import { FilePenLine, MessageSquare, Shield } from 'lucide-react';
 import { Button } from './button';
 import { Logo } from '../icons';
 import { ScrollArea } from './scroll-area';
+import { useUser } from '@/firebase';
+import Link from 'next/link';
 
 export function Sidebar() {
   const {
@@ -14,6 +16,8 @@ export function Sidebar() {
     setActiveConversationId,
     startNewConversation,
   } = useChat();
+  const { user } = useUser();
+  const isAdmin = user?.email === 'primenode0@gmail.com';
 
   return (
     <div className="flex h-full w-full flex-col p-4 gap-4">
@@ -47,6 +51,21 @@ export function Sidebar() {
         ))}
         </div>
       </ScrollArea>
+
+      {isAdmin && (
+        <div className='border-t -mx-4 pt-4'>
+            <Button
+                variant={'ghost'}
+                className="justify-start gap-3 rounded-full w-full"
+                asChild
+            >
+                <Link href="/admin">
+                    <Shield className="h-5 w-5" />
+                    <span className="truncate flex-1 text-left">Admin Dashboard</span>
+                </Link>
+            </Button>
+        </div>
+      )}
     </div>
   );
 }
