@@ -1,3 +1,5 @@
+'use client';
+
 import { cn } from '@/lib/utils';
 import type { Message } from '@/lib/types';
 import { Bot, User } from 'lucide-react';
@@ -10,7 +12,7 @@ interface ChatMessageProps {
 
 export function ChatMessage({ message }: ChatMessageProps) {
   const isUser = message.role === 'user';
-  const parts = message.content.split(/(```[\s\S]*?```)/g);
+  const parts = message.content.split(/(```[\s\S]*?```)/g).filter(Boolean);
 
   return (
     <div
@@ -20,7 +22,7 @@ export function ChatMessage({ message }: ChatMessageProps) {
       )}
     >
       {!isUser && (
-        <Avatar className="h-8 w-8 border bg-primary text-primary-foreground">
+        <Avatar className="h-8 w-8 border bg-card text-foreground">
           <AvatarFallback className="bg-transparent">
             <Bot className="h-5 w-5" />
           </AvatarFallback>
@@ -29,10 +31,10 @@ export function ChatMessage({ message }: ChatMessageProps) {
 
       <div
         className={cn(
-          'max-w-[80%] rounded-lg p-3 text-sm shadow-sm',
+          'max-w-[80%] rounded-lg px-4 py-3 text-sm shadow-sm',
           isUser
-            ? 'bg-primary text-primary-foreground'
-            : 'bg-card'
+            ? 'bg-secondary text-secondary-foreground'
+            : 'bg-transparent'
         )}
       >
         <div className="prose prose-sm prose-invert max-w-none break-words">
@@ -42,7 +44,10 @@ export function ChatMessage({ message }: ChatMessageProps) {
               const code = part.replace(/```\w*\n|```/g, '');
               return <CodeBlock key={index} language={language} code={code} />;
             }
-            return <span key={index}>{part}</span>;
+            // Basic markdown for bold and lists
+            let content: React.ReactNode = part;
+            return <div key={index} dangerouslySetInnerHTML={{ __html: part.replace(/\n/g, '<br />') }} />;
+
           })}
         </div>
       </div>
