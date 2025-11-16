@@ -3,6 +3,7 @@
  *
  * Core Philosophy:
  * This ruleset enforces a strict user-ownership model. Each user has full control over their own data tree, and no access to other users' data.
+ * Admins (identified by email) are granted special read access to all user data for dashboard purposes.
  *
  * Data Structure:
  * All data is nested under `/users/{userId}`, ensuring clear ownership and authorization independence.  Specifically:
@@ -12,9 +13,10 @@
  * - AI Personas are stored in `/users/{userId}/aiPersonas/{aiPersonaId}`.
  *
  * Key Security Decisions:
- * - Users cannot list all users.
+ * - Users cannot list all users unless they are an admin.
  * - All data access is predicated on the user being signed in and authenticated.
- * - Read and write access are limited to the owner of the data tree.
+ * - Write access is limited to the owner of the data tree.
+ * - Admin read access is granted for monitoring and analytics.
  *
  * Denormalization for Authorization:
  * The data structure itself enforces ownership via path parameters. This eliminates the need for denormalization of ownership data into the documents. The `userId` path parameter serves as the owner identifier.
@@ -23,144 +25,123 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
+    // Helper function to check if the user is signed in and owns the resource.
+    function isOwner(userId) {
+      return request.auth != null && request.auth.uid == userId;
+    }
+
+    // Helper function to check if the user is signed in and owns the existing resource
+    function isExistingOwner(userId) {
+        return isOwner(userId) && resource != null;
+    }
+    
+    // Helper function to check if the user is an admin.
+    function isAdmin() {
+      return request.auth != null && request.auth.token.email == 'primenode0@gmail.com';
+    }
+
     /**
-     * @description Manages user profile access. Only the user can read/write their own profile.
+     * @description Manages user profile access. Only the user can read/write their own profile. Admins can read/list all profiles.
      * @path /users/{userId}
      * @allow (create) - User with ID 'user123' can create their own profile with matching ID.
      * @allow (get, update, delete) - User with ID 'user123' can read, update, or delete their own profile.
+     * @allow (get, list) - Admin can read or list any user profile.
      * @deny (create, get, update, delete) - User with ID 'user456' cannot access profile of user with ID 'user123'.
-     * @principle Enforces document ownership for all operations.
+     * @principle Enforces document ownership for all operations, with an exception for admin reads.
      */
     match /users/{userId} {
-      // Helper function to check if the user is signed in and owns the resource.
-      function isOwner(userId) {
-        return request.auth != null && request.auth.uid == userId;
-      }
-
-      // Helper function to check if the user is signed in and owns the existing resource
-      function isExistingOwner(userId) {
-          return isOwner(userId) && resource != null;
-      }
-
       // Allows creation if the user is creating their own document.
       allow create: if isOwner(userId) && request.resource.data.id == userId;
 
-      // Allows reading the document if the user is the owner.
-      allow get: if isOwner(userId);
+      // Allows reading the document if the user is the owner or an admin.
+      allow get: if isOwner(userId) || isAdmin();
 
-      // Allows listing.  Since there is no index and this is a top-level collection, deny list.
-      allow list: if false;
+      // Allows listing only for admins.
+      allow list: if isAdmin();
 
       // Allows updating the document if the user is the owner and the document exists. Requires existence check.
       allow update: if isExistingOwner(userId) && request.resource.data.id == resource.data.id;
 
       // Allows deleting the document if the user is the owner and the document exists. Requires existence check.
       allow delete: if isExistingOwner(userId);
-    }
 
-    /**
-     * @description Manages chat session access. Only the user can read/write their own chat sessions.
-     * @path /users/{userId}/chatSessions/{chatSessionId}
-     * @allow (create) - User with ID 'user123' can create a chat session under their profile.
-     * @allow (get, update, delete) - User with ID 'user123' can read, update, or delete a chat session under their profile.
-     * @deny (create, get, update, delete) - User with ID 'user456' cannot access chat sessions of user with ID 'user123'.
-     * @principle Restricts access to a user's own chat sessions.
-     */
-    match /users/{userId}/chatSessions/{chatSessionId} {
-      // Helper function to check if the user is signed in and owns the resource.
-      function isOwner(userId) {
-        return request.auth != null && request.auth.uid == userId;
+      /**
+       * @description Manages chat session access. Only the user can read/write their own chat sessions. Admins can read them.
+       * @path /users/{userId}/chatSessions/{chatSessionId}
+       * @allow (create) - User with ID 'user123' can create a chat session under their profile.
+       * @allow (get, update, delete, list) - User with ID 'user123' can read, update, delete, or list chat sessions under their profile.
+       * @allow (get, list) - Admin can read or list any user's chat sessions.
+       * @deny (create, get, update, delete) - User with ID 'user456' cannot access chat sessions of user with ID 'user123'.
+       * @principle Restricts access to a user's own chat sessions, with an exception for admin reads.
+       */
+      match /chatSessions/{chatSessionId} {
+        // Allows creation if the user is creating a chat session under their own profile and the userId matches the path.
+        allow create: if isOwner(userId) && request.resource.data.userId == userId;
+
+        // Allows reading the chat session if the user is the owner or an admin.
+        allow get: if isOwner(userId) || isAdmin();
+
+        // Allows listing the chat sessions if the user is the owner or an admin.
+        allow list: if isOwner(userId) || isAdmin();
+
+        // Allows updating the chat session if the user is the owner and the document exists. Requires existence check.  Enforce immutability of userId.
+        allow update: if isExistingOwner(userId) && request.resource.data.userId == resource.data.userId;
+
+        // Allows deleting the chat session if the user is the owner and the document exists. Requires existence check.
+        allow delete: if isExistingOwner(userId);
       }
 
-      // Helper function to check if the user is signed in and owns the existing resource
-      function isExistingOwner(userId) {
-          return isOwner(userId) && resource != null;
+      /**
+       * @description Manages chat message access. Only the user can read/write their own chat messages. Admins can read them.
+       * @path /users/{userId}/chatSessions/{chatSessionId}/chatMessages/{chatMessageId}
+       * @allow (create) - User with ID 'user123' can create a chat message within their chat session.
+       * @allow (get, update, delete, list) - User with ID 'user123' can read, update, delete or list a chat message within their chat session.
+       * @allow (get, list) - Admin can read or list any user's chat messages.
+       * @deny (create, get, update, delete) - User with ID 'user456' cannot access chat messages of user with ID 'user123'.
+       * @principle Enforces data ownership for all operations, with an exception for admin reads.
+       */
+      match /chatSessions/{chatSessionId}/chatMessages/{chatMessageId} {
+        // Allows creation if the user is creating a chat message within their own chat session.
+        allow create: if isOwner(userId);
+
+        // Allows reading the chat message if the user is the owner or an admin.
+        allow get: if isOwner(userId) || isAdmin();
+
+        // Allows listing the chat messages if the user is the owner or an admin.
+        allow list: if isOwner(userId) || isAdmin();
+
+        // Allows updating the chat message if the user is the owner and the document exists. Requires existence check.
+        allow update: if isExistingOwner(userId);
+
+        // Allows deleting the chat message if the user is the owner and the document exists. Requires existence check.
+        allow delete: if isExistingOwner(userId);
       }
 
-      // Allows creation if the user is creating a chat session under their own profile and the userId matches the path.
-      allow create: if isOwner(userId) && request.resource.data.userId == userId;
+      /**
+       * @description Manages AI persona access. Only the user can read/write their own AI personas. Admins can read them.
+       * @path /users/{userId}/aiPersonas/{aiPersonaId}
+       * @allow (create) - User with ID 'user123' can create an AI persona under their profile.
+       * @allow (get, update, delete, list) - User with ID 'user123' can read, update, delete or list an AI persona under their profile.
+       * @allow (get, list) - Admin can read or list any user's AI personas.
+       * @deny (create, get, update, delete) - User with ID 'user456' cannot access AI personas of user with ID 'user123'.
+       * @principle Enforces data ownership for all operations, with an exception for admin reads.
+       */
+      match /aiPersonas/{aiPersonaId} {
+        // Allows creation if the user is creating an AI persona under their own profile, and the userId matches the path.
+        allow create: if isOwner(userId) && request.resource.data.userId == userId;
 
-      // Allows reading the chat session if the user is the owner.
-      allow get: if isOwner(userId);
+        // Allows reading the AI persona if the user is the owner or an admin.
+        allow get: if isOwner(userId) || isAdmin();
 
-      // Allows listing the chat sessions if the user is the owner.
-      allow list: if isOwner(userId);
+        // Allows listing the AI personas if the user is the owner or an admin.
+        allow list: if isOwner(userId) || isAdmin();
 
-      // Allows updating the chat session if the user is the owner and the document exists. Requires existence check.  Enforce immutability of userId.
-      allow update: if isExistingOwner(userId) && request.resource.data.userId == resource.data.userId;
+        // Allows updating the AI persona if the user is the owner and the document exists. Requires existence check and enforces immutability of userId.
+        allow update: if isExistingOwner(userId) && request.resource.data.userId == resource.data.userId;
 
-      // Allows deleting the chat session if the user is the owner and the document exists. Requires existence check.
-      allow delete: if isExistingOwner(userId);
-    }
-
-    /**
-     * @description Manages chat message access. Only the user can read/write their own chat messages.
-     * @path /users/{userId}/chatSessions/{chatSessionId}/chatMessages/{chatMessageId}
-     * @allow (create) - User with ID 'user123' can create a chat message within their chat session.
-     * @allow (get, update, delete) - User with ID 'user123' can read, update, or delete a chat message within their chat session.
-     * @deny (create, get, update, delete) - User with ID 'user456' cannot access chat messages of user with ID 'user123'.
-     * @principle Enforces data ownership for all operations.
-     */
-    match /users/{userId}/chatSessions/{chatSessionId}/chatMessages/{chatMessageId} {
-      // Helper function to check if the user is signed in and owns the resource.
-      function isOwner(userId) {
-        return request.auth != null && request.auth.uid == userId;
+        // Allows deleting the AI persona if the user is the owner and the document exists. Requires existence check.
+        allow delete: if isExistingOwner(userId);
       }
-
-      // Helper function to check if the user is signed in and owns the existing resource
-      function isExistingOwner(userId) {
-          return isOwner(userId) && resource != null;
-      }
-
-      // Allows creation if the user is creating a chat message within their own chat session.
-      allow create: if isOwner(userId);
-
-      // Allows reading the chat message if the user is the owner.
-      allow get: if isOwner(userId);
-
-      // Allows listing the chat messages if the user is the owner.
-      allow list: if isOwner(userId);
-
-      // Allows updating the chat message if the user is the owner and the document exists. Requires existence check.
-      allow update: if isExistingOwner(userId);
-
-      // Allows deleting the chat message if the user is the owner and the document exists. Requires existence check.
-      allow delete: if isExistingOwner(userId);
-    }
-
-    /**
-     * @description Manages AI persona access. Only the user can read/write their own AI personas.
-     * @path /users/{userId}/aiPersonas/{aiPersonaId}
-     * @allow (create) - User with ID 'user123' can create an AI persona under their profile.
-     * @allow (get, update, delete) - User with ID 'user123' can read, update, or delete an AI persona under their profile.
-     * @deny (create, get, update, delete) - User with ID 'user456' cannot access AI personas of user with ID 'user123'.
-     * @principle Enforces data ownership for all operations.
-     */
-    match /users/{userId}/aiPersonas/{aiPersonaId} {
-      // Helper function to check if the user is signed in and owns the resource.
-      function isOwner(userId) {
-        return request.auth != null && request.auth.uid == userId;
-      }
-
-      // Helper function to check if the user is signed in and owns the existing resource
-      function isExistingOwner(userId) {
-          return isOwner(userId) && resource != null;
-      }
-
-      // Allows creation if the user is creating an AI persona under their own profile, and the userId matches the path.
-      allow create: if isOwner(userId) && request.resource.data.userId == userId;
-
-      // Allows reading the AI persona if the user is the owner.
-      allow get: if isOwner(userId);
-
-      // Allows listing the AI personas if the user is the owner.
-      allow list: if isOwner(userId);
-
-      // Allows updating the AI persona if the user is the owner and the document exists. Requires existence check and enforces immutability of userId.
-      allow update: if isExistingOwner(userId) && request.resource.data.userId == resource.data.userId;
-
-      // Allows deleting the AI persona if the user is the owner and the document exists. Requires existence check.
-      allow delete: if isExistingOwner(userId);
     }
   }
 }
