@@ -45,7 +45,7 @@ const prompt = ai.definePrompt({
   user: {{{latestMessage}}}
 
   {{#if webSearch}}
-  If the user is asking a question that requires real-time information, use the googleSearch tool.
+  If the user is asking a question that requires real-time information, use search tools.
   {{/if}}
   
   Generate a response as the assistant.`,
@@ -63,7 +63,7 @@ const generateChatResponseFlow = ai.defineFlow(
             temperature: input.temperature,
             topP: input.topP,
         },
-        tools: input.webSearch ? ['googleSearch'] : [],
+        tools: [], // input.webSearch ? ['googleSearch'] : [],
     });
     return output!;
   }

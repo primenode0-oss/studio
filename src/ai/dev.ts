@@ -3,7 +3,6 @@
 import { config } from 'dotenv';
 config();
 
-import 'genkitx-google-search';
 import '@/ai/flows/summarize-chat-history.ts';
 import '@/ai/flows/create-custom-persona.ts';
 import '@/ai/flows/generate-response-suggestions.ts';

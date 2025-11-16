@@ -28,7 +28,7 @@ const researchPrompt = ai.definePrompt({
   name: 'deepResearchPrompt',
   input: { schema: DeepResearchInputSchema },
   output: { schema: DeepResearchOutputSchema },
-  prompt: `You are a research assistant. Your task is to generate a comprehensive and detailed report on the given topic. Use the googleSearch tool to gather information from multiple sources.
+  prompt: `You are a research assistant. Your task is to generate a comprehensive and detailed report on the given topic. Use search tools to gather information from multiple sources.
 
 Topic: {{{topic}}}
 
@@ -41,7 +41,7 @@ const deepResearchFlow = ai.defineFlow(
     name: 'deepResearchFlow',
     inputSchema: DeepResearchInputSchema,
     outputSchema: DeepResearchOutputSchema,
-    tools: ['googleSearch'],
+    tools: [],
   },
   async (input) => {
     const { output } = await researchPrompt(input, {
