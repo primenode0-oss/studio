@@ -10,3 +10,4 @@ import '@/ai/flows/generate-response-suggestions.ts';
 import '@/ai/flows/extract-key-information.ts';
 import '@/ai/flows/generate-chat-response.ts';
 import '@/ai/flows/deep-research-flow.ts';
+import '@/ai/flows/generate-image-flow.ts';

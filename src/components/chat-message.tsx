@@ -1,4 +1,3 @@
-
 'use client';
 
 import { cn } from '@/lib/utils';
@@ -9,6 +8,7 @@ import { CodeBlock } from './code-block';
 import { useEffect, useState } from 'react';
 import { Button } from './ui/button';
 import { useToast } from '@/hooks/use-toast';
+import Image from 'next/image';
 
 interface ChatMessageProps {
   message: Message;
@@ -28,6 +28,15 @@ export function ChatMessage({ message, isStreaming, onStreamComplete }: ChatMess
 
   useEffect(() => {
     if (isStreaming && !isUser) {
+      // Don't stream images
+      if (message.content.startsWith('![')) {
+        setStreamedContent(message.content);
+        if (onStreamComplete) {
+            onStreamComplete();
+        }
+        return;
+      }
+
       setStreamedContent('');
       let currentContent = '';
       const words = message.content.split(/(\s+)/); // Split by spaces and keep them
@@ -59,7 +68,40 @@ export function ChatMessage({ message, isStreaming, onStreamComplete }: ChatMess
   };
 
   const contentToDisplay = isStreaming ? streamedContent : message.content;
-  const parts = contentToDisplay.split(/(```[\s\S]*?```)/g).filter(Boolean);
+  
+  // Regex to check for markdown image syntax ![alt](src)
+  const imageRegex = /!\[.*?\]\((.*?)\)/;
+  const imageMatch = contentToDisplay.match(imageRegex);
+
+
+  const renderContent = () => {
+    if (imageMatch) {
+      const imageUrl = imageMatch[1];
+      return (
+        <Image 
+            src={imageUrl} 
+            alt={imageMatch[0]} 
+            width={512} 
+            height={512} 
+            className="rounded-lg"
+        />
+      );
+    }
+    const parts = contentToDisplay.split(/(```[\s\S]*?```)/g).filter(Boolean);
+    return (
+        <>
+            {parts.map((part, index) => {
+                if (part.startsWith('```') && part.endsWith('```')) {
+                const language = part.match(/```(\w*)\n/)?.[1] || 'plaintext';
+                const code = part.replace(/```\w*\n|```/g, '');
+                return <CodeBlock key={index} language={language} code={code} />;
+                }
+                return <span key={index} dangerouslySetInnerHTML={{ __html: part.replace(/\n/g, '<br />') }} />;
+            })}
+            {isStreaming && !imageMatch && <BlinkingCursor />}
+        </>
+    );
+  }
 
   return (
     <div
@@ -85,15 +127,7 @@ export function ChatMessage({ message, isStreaming, onStreamComplete }: ChatMess
         )}
       >
         <div className="prose prose-sm prose-invert max-w-none break-words">
-          {parts.map((part, index) => {
-            if (part.startsWith('```') && part.endsWith('```')) {
-              const language = part.match(/```(\w*)\n/)?.[1] || 'plaintext';
-              const code = part.replace(/```\w*\n|```/g, '');
-              return <CodeBlock key={index} language={language} code={code} />;
-            }
-            return <span key={index} dangerouslySetInnerHTML={{ __html: part.replace(/\n/g, '<br />') }} />;
-          })}
-           {isStreaming && <BlinkingCursor />}
+          {renderContent()}
         </div>
       </div>
       

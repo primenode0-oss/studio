@@ -4,6 +4,7 @@ import { generateResponseSuggestions } from '@/ai/flows/generate-response-sugges
 import { summarizeChatHistory } from '@/ai/flows/summarize-chat-history';
 import { generateChatResponse } from '@/ai/flows/generate-chat-response';
 import { deepResearch } from '@/ai/flows/deep-research-flow';
+import { generateImage } from '@/ai/flows/generate-image-flow';
 import type { Message } from '@/lib/types';
 import { z } from 'zod';
 import { ai } from '@/ai/genkit';
@@ -29,6 +30,12 @@ export async function getAIResponse(
     if (mode === 'deep-research') {
       const response = await deepResearch({ topic: query || prompt });
       return { content: response.report };
+    }
+
+    if (mode === 'image-generation') {
+        const response = await generateImage({ prompt });
+        // Return a special content type to indicate an image
+        return { content: `![Generated Image](${response.imageUrl})` };
     }
 
     const response = await generateChatResponse({

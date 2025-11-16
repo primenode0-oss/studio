@@ -1,4 +1,3 @@
-
 'use client';
 
 import type { Persona, Conversation, Message } from '@/lib/types';
@@ -64,7 +63,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
   const [topP, setTopP] = React.useState(0.9);
   const [conversations, setConversations] = React.useState<Conversation[]>([]);
   const [activeConversationId, setActiveConversationId] = React.useState<string | null>(null);
-  const [chatMode, setChatMode] = React.useState('chat'); // 'chat', 'thinking', 'deep-research', 'web-search', 'study', 'file'
+  const [chatMode, setChatMode] = React.useState('chat'); // 'chat', 'thinking', 'deep-research', 'web-search', 'study', 'file', 'image-generation'
   const [fileForAnalysis, setFileForAnalysis] = React.useState<FileForAnalysis | null>(null);
   const activeConversationIdRef = React.useRef(activeConversationId);
   React.useEffect(() => {

@@ -5,6 +5,7 @@ import {
   File,
   FlaskConical,
   Globe,
+  Image,
   Lightbulb,
   Mic,
   Plus,
@@ -54,6 +55,7 @@ const menuItems = [
     description: 'Learn a new concept',
     mode: 'study',
   },
+  { icon: Image, title: 'Image generation', description: 'Create an image from a prompt', mode: 'image-generation' },
   { icon: File, title: 'Add files', description: 'Analyze or summarize', mode: 'file' },
 ];
 
