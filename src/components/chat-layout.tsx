@@ -1,3 +1,4 @@
+
 'use client';
 
 import { getAIResponse, analyzeFile } from '@/app/actions';
@@ -23,7 +24,6 @@ import { useIsMobile } from '@/hooks/use-mobile';
 import { Badge } from './ui/badge';
 
 export function ChatLayout() {
-  const [isLoading, setIsLoading] = useState(false);
   const [isAiTyping, setIsAiTyping] = useState(false);
   const { 
     persona, 
@@ -55,7 +55,7 @@ export function ChatLayout() {
   }, [conversations, activeConversationId]);
   
   const handleSendMessage = async (content: string) => {
-    if (isLoading || isAiTyping) return;
+    if (isAiTyping) return;
 
     const newUserMessage: Message = {
       id: uuidv4(),
@@ -64,14 +64,14 @@ export function ChatLayout() {
     };
     
     addMessage(newUserMessage);
-    setIsLoading(true);
+    setIsAiTyping(true);
 
     let response;
     try {
+      const currentMessages = [...messages, newUserMessage];
       if (chatMode === 'file' && fileForAnalysis) {
         response = await analyzeFile(fileForAnalysis.dataUri, content);
       } else {
-        const currentMessages = [...messages, newUserMessage];
         response = await getAIResponse(
           currentMessages,
           persona.name,
@@ -87,7 +87,7 @@ export function ChatLayout() {
           title: 'An error occurred',
           description: response.error,
         });
-        setIsLoading(false);
+        setIsAiTyping(false);
       } else {
         const newAssistantMessage: Message = {
           id: uuidv4(),
@@ -95,7 +95,7 @@ export function ChatLayout() {
           content: response.content || '',
         };
         addMessage(newAssistantMessage);
-        setIsAiTyping(true); // AI starts "typing"
+        // The typing animation will start, and onStreamComplete will set isAiTyping to false
       }
     } catch (error) {
       toast({
@@ -103,17 +103,14 @@ export function ChatLayout() {
         title: 'An error occurred',
         description: 'Something went wrong while getting the response.',
       });
-      setIsLoading(false);
+      setIsAiTyping(false);
     }
     
-    // We don't set isLoading to false here anymore, it's handled by onStreamComplete
-    // Reset mode after each message
     setChatMode('chat'); 
   };
 
   const handleStreamComplete = useCallback(() => {
     setIsAiTyping(false);
-    setIsLoading(false);
   }, []);
 
   const SidebarContent = () => (
@@ -121,8 +118,6 @@ export function ChatLayout() {
       <Sidebar />
     </div>
   );
-
-  const displayLoading = isLoading || isAiTyping;
 
   return (
     <div className="flex h-screen w-full">
@@ -170,7 +165,7 @@ export function ChatLayout() {
               <Logo className="size-24 text-foreground/10" />
             </div>
           ) : (
-            <ChatMessages messages={messages} isLoading={displayLoading} onStreamComplete={handleStreamComplete} />
+            <ChatMessages messages={messages} isAiTyping={isAiTyping} onStreamComplete={handleStreamComplete} />
           )}
         </main>
         <footer className="w-full max-w-4xl p-4">
@@ -208,7 +203,7 @@ export function ChatLayout() {
               </Card>
             </div>
           )}
-          <ChatInput onSendMessage={handleSendMessage} isLoading={displayLoading} />
+          <ChatInput onSendMessage={handleSendMessage} isLoading={isAiTyping} />
         </footer>
       </div>
     </div>

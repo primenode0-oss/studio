@@ -1,3 +1,4 @@
+
 'use client';
 
 import type { Message } from '@/lib/types';
@@ -7,11 +8,11 @@ import { ChatMessage } from './chat-message';
 
 interface ChatMessagesProps {
   messages: Message[];
-  isLoading: boolean;
+  isAiTyping: boolean;
   onStreamComplete: () => void;
 }
 
-export function ChatMessages({ messages, isLoading, onStreamComplete }: ChatMessagesProps) {
+export function ChatMessages({ messages, isAiTyping, onStreamComplete }: ChatMessagesProps) {
   const scrollAreaRef = useRef<HTMLDivElement>(null);
   const viewportRef = useRef<HTMLDivElement>(null);
 
@@ -19,7 +20,7 @@ export function ChatMessages({ messages, isLoading, onStreamComplete }: ChatMess
     if (viewportRef.current) {
       viewportRef.current.scrollTop = viewportRef.current.scrollHeight;
     }
-  }, [messages, isLoading]);
+  }, [messages, isAiTyping]);
 
   return (
     <ScrollArea className="h-full w-full" ref={scrollAreaRef}>
@@ -29,7 +30,7 @@ export function ChatMessages({ messages, isLoading, onStreamComplete }: ChatMess
             <ChatMessage 
               key={message.id} 
               message={message} 
-              isLoading={isLoading && index === messages.length -1}
+              isStreaming={isAiTyping && index === messages.length -1}
               onStreamComplete={onStreamComplete}
             />
           ))}

@@ -12,7 +12,7 @@ import { useToast } from '@/hooks/use-toast';
 
 interface ChatMessageProps {
   message: Message;
-  isLoading: boolean;
+  isStreaming: boolean;
   onStreamComplete?: () => void;
 }
 
@@ -20,15 +20,14 @@ const BlinkingCursor = () => (
   <span className="animate-blink font-medium text-foreground">|</span>
 );
 
-export function ChatMessage({ message, isLoading, onStreamComplete }: ChatMessageProps) {
+export function ChatMessage({ message, isStreaming, onStreamComplete }: ChatMessageProps) {
   const isUser = message.role === 'user';
-  const isStreaming = isLoading && !isUser;
   const [streamedContent, setStreamedContent] = useState(isStreaming ? '' : message.content);
   const { toast } = useToast();
   const [hasCopied, setHasCopied] = useState(false);
 
   useEffect(() => {
-    if (isStreaming) {
+    if (isStreaming && !isUser) {
       setStreamedContent('');
       let currentContent = '';
       const words = message.content.split(/(\s+)/); // Split by spaces and keep them
@@ -47,10 +46,8 @@ export function ChatMessage({ message, isLoading, onStreamComplete }: ChatMessag
       }, 50); // Adjust typing speed here
 
       return () => clearInterval(interval);
-    } else {
-        setStreamedContent(message.content);
     }
-  }, [message.content, isStreaming, onStreamComplete]);
+  }, [message.content, isStreaming, onStreamComplete, isUser]);
 
   const onCopy = () => {
     if (navigator.clipboard) {
@@ -100,7 +97,7 @@ export function ChatMessage({ message, isLoading, onStreamComplete }: ChatMessag
         </div>
       </div>
       
-      {!isLoading && !isUser && (
+      {!isStreaming && !isUser && (
         <Button
           onClick={onCopy}
           size="icon"
