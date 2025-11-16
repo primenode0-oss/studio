@@ -42,21 +42,7 @@ export function ChatLayout() {
   const { toast } = useToast();
   const isMobile = useIsMobile();
   
-  useEffect(() => {
-    if (fileForAnalysis) {
-      handleSendMessage(`Analyze the attached file and ${fileForAnalysis.prompt || 'summarize it'}.`);
-      setFileForAnalysis(null);
-    }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fileForAnalysis]);
-
-  const messages = useMemo(() => {
-    if (!activeConversationId) return [];
-    const activeConvo = conversations.find(c => c.id === activeConversationId);
-    return activeConvo ? activeConvo.messages : [];
-  }, [conversations, activeConversationId]);
-  
-  const handleSendMessage = async (content: string, mode?: string, imageUrls?: string[]) => {
+  const handleSendMessage = useCallback(async (content: string, mode?: string, imageUrls?: string[]) => {
     if (isAiTyping) return;
     
     let messageContent = content;
@@ -78,12 +64,12 @@ export function ChatLayout() {
     let response;
     try {
       const activeConvo = getActiveConversation();
-      const currentMessages = activeConvo ? activeConvo.messages : [newUserMessage];
+      // Ensure the newly added message is included for the AI call
+      const currentMessages = activeConvo ? [...activeConvo.messages, newUserMessage] : [newUserMessage];
 
-      const effectiveChatMode = imageUrls && imageUrls.length > 0 ? 'file' : chatMode;
+      const effectiveChatMode = (imageUrls && imageUrls.length > 0) || (fileForAnalysis) ? 'file' : chatMode;
 
-      if (effectiveChatMode === 'file' && (fileForAnalysis || (imageUrls && imageUrls.length > 0))) {
-        // The `analyzeFile` action can now handle images passed in the message content
+      if (effectiveChatMode === 'file') {
         response = await analyzeFile(currentMessages);
       } else {
         response = await getAIResponse(
@@ -101,7 +87,6 @@ export function ChatLayout() {
           title: 'An error occurred',
           description: response.error,
         });
-        // Also add an error message to the chat
         addMessage({
           id: uuidv4(),
           role: 'assistant',
@@ -129,9 +114,24 @@ export function ChatLayout() {
         }, conversationIdForAIReply);
     } finally {
         setIsAiTyping(false);
-        setChatMode('chat');
+        setChatMode('chat'); // Reset mode after every message
+        if (fileForAnalysis) setFileForAnalysis(null); // Clear analyzed file
     }
-  };
+  }, [isAiTyping, addMessage, getActiveConversation, chatMode, persona.name, temperature, topP, toast, setChatMode, fileForAnalysis, setFileForAnalysis]);
+
+  useEffect(() => {
+    if (fileForAnalysis) {
+      handleSendMessage(`Analyze the attached file and ${fileForAnalysis.prompt || 'summarize it'}.`);
+    }
+  // This effect should ONLY run when fileForAnalysis changes.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fileForAnalysis]);
+
+  const messages = useMemo(() => {
+    if (!activeConversationId) return [];
+    const activeConvo = conversations.find(c => c.id === activeConversationId);
+    return activeConvo ? activeConvo.messages : [];
+  }, [conversations, activeConversationId]);
 
   const handleStreamComplete = useCallback(() => {
     setIsAiTyping(false);

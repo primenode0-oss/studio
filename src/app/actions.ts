@@ -73,7 +73,7 @@ export async function getSummary(messages: Message[]) {
 const analyzeFileFlow = ai.defineFlow(
   {
     name: 'analyzeFileFlow',
-    inputSchema: z.any(),
+    inputSchema: z.array(z.any()), // Expects message history
     outputSchema: z.string(),
   },
   async (messages) => {
@@ -83,10 +83,14 @@ const analyzeFileFlow = ai.defineFlow(
     
     const promptParts: MessageData[] = [];
     const images: string[] = [];
-    const textContent = latestMessage.content.replace(imageRegex, (_: any, imageUrl: string) => {
+    
+    // Use a function to avoid ReferenceError with block-scoped variable
+    const replaceCallback = (_: any, imageUrl: string): string => {
         images.push(imageUrl);
         return '';
-    }).trim();
+    };
+
+    const textContent = latestMessage.content.replace(imageRegex, replaceCallback).trim();
 
     images.forEach(url => {
       promptParts.push({ media: { url } });
