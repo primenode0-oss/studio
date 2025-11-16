@@ -6,7 +6,6 @@ import {
   Rocket,
   Vibrate,
   SpellCheck,
-  Map,
   ChevronRight,
   ChevronsUpDown,
   X,
@@ -96,12 +95,6 @@ export function SettingsDialog({ open, onOpenChange }: SettingsDialogProps) {
                     icon={SpellCheck} 
                     title="Correct spelling automatically" 
                     control={<Switch defaultChecked />}
-                />
-                <Separator />
-                <SettingRow 
-                    icon={Map} 
-                    title="Map provider" 
-                    control={<><span className="text-foreground">Apple Maps</span><ChevronsUpDown className="h-4 w-4" /></>}
                 />
             </div>
           </div>
