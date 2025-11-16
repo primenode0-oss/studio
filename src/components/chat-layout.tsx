@@ -101,6 +101,13 @@ export function ChatLayout() {
           title: 'An error occurred',
           description: response.error,
         });
+        // Also add an error message to the chat
+        addMessage({
+          id: uuidv4(),
+          role: 'assistant',
+          content: `Sorry, I encountered an error. Please try again. \n\n**Error:** ${response.error}`
+        }, conversationIdForAIReply);
+
       } else {
         const newAssistantMessage: Message = {
           id: uuidv4(),
@@ -109,12 +116,17 @@ export function ChatLayout() {
         };
         addMessage(newAssistantMessage, conversationIdForAIReply);
       }
-    } catch (error) {
+    } catch (error: any) {
       toast({
         variant: 'destructive',
         title: 'An error occurred',
         description: 'Something went wrong while getting the response.',
       });
+      addMessage({
+          id: uuidv4(),
+          role: 'assistant',
+          content: `Sorry, a critical error occurred. Please try again. \n\n**Details:** ${error.message}`
+        }, conversationIdForAIReply);
     } finally {
         setIsAiTyping(false);
         setChatMode('chat');

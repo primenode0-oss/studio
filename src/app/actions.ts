@@ -70,43 +70,43 @@ export async function getSummary(messages: Message[]) {
     }
 }
 
-export async function analyzeFile(messages: Message[]) {
-  const analyzeFileFlow = ai.defineFlow(
-    {
-      name: 'analyzeFileFlow',
-      inputSchema: z.any(),
-      outputSchema: z.string(),
-    },
-    async (messages) => {
-      const imageRegex = /!\[.*?\]\((data:image\/[a-zA-Z]+;base64,[^)]+)\)/g;
-      
-      const latestMessage = messages[messages.length - 1];
-      
-      const promptParts: MessageData[] = [];
-      const images: string[] = [];
-      const textContent = latestMessage.content.replace(imageRegex, (_: any, imageUrl: string) => {
-          images.push(imageUrl);
-          return '';
-      }).trim();
+const analyzeFileFlow = ai.defineFlow(
+  {
+    name: 'analyzeFileFlow',
+    inputSchema: z.any(),
+    outputSchema: z.string(),
+  },
+  async (messages) => {
+    const imageRegex = /!\[.*?\]\((data:image\/[a-zA-Z]+;base64,[^)]+)\)/g;
+    
+    const latestMessage = messages[messages.length - 1];
+    
+    const promptParts: MessageData[] = [];
+    const images: string[] = [];
+    const textContent = latestMessage.content.replace(imageRegex, (_: any, imageUrl: string) => {
+        images.push(imageUrl);
+        return '';
+    }).trim();
 
-      images.forEach(url => {
-        promptParts.push({ media: { url } });
-      });
+    images.forEach(url => {
+      promptParts.push({ media: { url } });
+    });
 
-      if (textContent) {
-          promptParts.push({ text: textContent });
-      } else if (images.length > 0) {
-          promptParts.push({ text: "Describe this image." });
-      }
-
-      const llmResponse = await ai.generate({
-        prompt: promptParts,
-        model: 'googleai/gemini-pro-vision',
-      });
-      return llmResponse.text;
+    if (textContent) {
+        promptParts.push({ text: textContent });
+    } else if (images.length > 0) {
+        promptParts.push({ text: "Describe this image." });
     }
-  );
 
+    const llmResponse = await ai.generate({
+      prompt: promptParts,
+      model: 'googleai/gemini-pro-vision',
+    });
+    return llmResponse.text;
+  }
+);
+
+export async function analyzeFile(messages: Message[]) {
   try {
     const result = await analyzeFileFlow(messages);
     return { content: result };
