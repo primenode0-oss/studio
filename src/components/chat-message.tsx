@@ -13,13 +13,14 @@ import { useToast } from '@/hooks/use-toast';
 interface ChatMessageProps {
   message: Message;
   isLoading: boolean;
+  onStreamComplete?: () => void;
 }
 
 const BlinkingCursor = () => (
   <span className="animate-blink font-medium text-foreground">|</span>
 );
 
-export function ChatMessage({ message, isLoading }: ChatMessageProps) {
+export function ChatMessage({ message, isLoading, onStreamComplete }: ChatMessageProps) {
   const isUser = message.role === 'user';
   const isStreaming = isLoading && !isUser;
   const [streamedContent, setStreamedContent] = useState(isStreaming ? '' : message.content);
@@ -30,15 +31,18 @@ export function ChatMessage({ message, isLoading }: ChatMessageProps) {
     if (isStreaming) {
       setStreamedContent('');
       let currentContent = '';
-      const words = message.content.split(' ');
+      const words = message.content.split(/(\s+)/); // Split by spaces and keep them
       let wordIndex = 0;
       const interval = setInterval(() => {
         if (wordIndex < words.length) {
-          currentContent += (wordIndex > 0 ? ' ' : '') + words[wordIndex];
+          currentContent += words[wordIndex];
           setStreamedContent(currentContent);
           wordIndex++;
         } else {
           clearInterval(interval);
+          if (onStreamComplete) {
+            onStreamComplete();
+          }
         }
       }, 50); // Adjust typing speed here
 
@@ -46,7 +50,7 @@ export function ChatMessage({ message, isLoading }: ChatMessageProps) {
     } else {
         setStreamedContent(message.content);
     }
-  }, [message.content, isStreaming]);
+  }, [message.content, isStreaming, onStreamComplete]);
 
   const onCopy = () => {
     if (navigator.clipboard) {
@@ -96,15 +100,27 @@ export function ChatMessage({ message, isLoading }: ChatMessageProps) {
         </div>
       </div>
       
-      {!isLoading && (
+      {!isLoading && !isUser && (
         <Button
           onClick={onCopy}
           size="icon"
           variant="ghost"
-          className={cn(
-            'h-8 w-8 opacity-0 group-hover:opacity-100 transition-opacity',
-            isUser ? 'order-first' : 'order-last'
+          className="h-8 w-8 opacity-0 group-hover:opacity-100 transition-opacity"
+        >
+          {hasCopied ? (
+            <Check className="h-4 w-4 text-green-500" />
+          ) : (
+            <Copy className="h-4 w-4" />
           )}
+        </Button>
+      )}
+      
+      {isUser && (
+        <Button
+          onClick={onCopy}
+          size="icon"
+          variant="ghost"
+          className="h-8 w-8 opacity-0 group-hover:opacity-100 transition-opacity order-first"
         >
           {hasCopied ? (
             <Check className="h-4 w-4 text-green-500" />

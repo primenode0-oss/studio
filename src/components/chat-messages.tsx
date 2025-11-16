@@ -4,16 +4,14 @@ import type { Message } from '@/lib/types';
 import { ScrollArea } from './ui/scroll-area';
 import { useEffect, useRef } from 'react';
 import { ChatMessage } from './chat-message';
-import { Bot } from 'lucide-react';
-import { Avatar, AvatarFallback } from './ui/avatar';
-import { cn } from '@/lib/utils';
 
 interface ChatMessagesProps {
   messages: Message[];
   isLoading: boolean;
+  onStreamComplete: () => void;
 }
 
-export function ChatMessages({ messages, isLoading }: ChatMessagesProps) {
+export function ChatMessages({ messages, isLoading, onStreamComplete }: ChatMessagesProps) {
   const scrollAreaRef = useRef<HTMLDivElement>(null);
   const viewportRef = useRef<HTMLDivElement>(null);
 
@@ -32,6 +30,7 @@ export function ChatMessages({ messages, isLoading }: ChatMessagesProps) {
               key={message.id} 
               message={message} 
               isLoading={isLoading && index === messages.length -1}
+              onStreamComplete={onStreamComplete}
             />
           ))}
         </div>

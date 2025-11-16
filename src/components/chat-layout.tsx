@@ -4,7 +4,7 @@ import { getAIResponse, analyzeFile } from '@/app/actions';
 import { useChat } from '@/contexts/chat-context';
 import type { Message } from '@/lib/types';
 import { Menu, RefreshCw } from 'lucide-react';
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { v4 as uuidv4 } from 'uuid';
 import { ChatInput } from './chat-input';
 import { ChatMessages } from './chat-messages';
@@ -24,6 +24,7 @@ import { Badge } from './ui/badge';
 
 export function ChatLayout() {
   const [isLoading, setIsLoading] = useState(false);
+  const [isAiTyping, setIsAiTyping] = useState(false);
   const { 
     persona, 
     temperature, 
@@ -54,7 +55,7 @@ export function ChatLayout() {
   }, [conversations, activeConversationId]);
   
   const handleSendMessage = async (content: string) => {
-    if (isLoading) return;
+    if (isLoading || isAiTyping) return;
 
     const newUserMessage: Message = {
       id: uuidv4(),
@@ -66,45 +67,62 @@ export function ChatLayout() {
     setIsLoading(true);
 
     let response;
-    if (chatMode === 'file' && fileForAnalysis) {
-      response = await analyzeFile(fileForAnalysis.dataUri, content);
-    } else {
-      const currentMessages = [...messages, newUserMessage];
-      response = await getAIResponse(
-        currentMessages,
-        persona.name,
-        temperature,
-        topP,
-        chatMode
-      );
-    }
+    try {
+      if (chatMode === 'file' && fileForAnalysis) {
+        response = await analyzeFile(fileForAnalysis.dataUri, content);
+      } else {
+        const currentMessages = [...messages, newUserMessage];
+        response = await getAIResponse(
+          currentMessages,
+          persona.name,
+          temperature,
+          topP,
+          chatMode
+        );
+      }
 
-    setIsLoading(false);
-
-    if (response.error) {
+      if (response.error) {
+        toast({
+          variant: 'destructive',
+          title: 'An error occurred',
+          description: response.error,
+        });
+        setIsLoading(false);
+      } else {
+        const newAssistantMessage: Message = {
+          id: uuidv4(),
+          role: 'assistant',
+          content: response.content || '',
+        };
+        addMessage(newAssistantMessage);
+        setIsAiTyping(true); // AI starts "typing"
+      }
+    } catch (error) {
       toast({
         variant: 'destructive',
         title: 'An error occurred',
-        description: response.error,
+        description: 'Something went wrong while getting the response.',
       });
-      // Logic to remove the user's message if AI fails can be added here
-    } else {
-      const newAssistantMessage: Message = {
-        id: uuidv4(),
-        role: 'assistant',
-        content: response.content || '',
-      };
-      addMessage(newAssistantMessage);
+      setIsLoading(false);
     }
+    
+    // We don't set isLoading to false here anymore, it's handled by onStreamComplete
     // Reset mode after each message
     setChatMode('chat'); 
   };
+
+  const handleStreamComplete = useCallback(() => {
+    setIsAiTyping(false);
+    setIsLoading(false);
+  }, []);
 
   const SidebarContent = () => (
     <div className="h-full bg-background md:bg-card">
       <Sidebar />
     </div>
   );
+
+  const displayLoading = isLoading || isAiTyping;
 
   return (
     <div className="flex h-screen w-full">
@@ -152,7 +170,7 @@ export function ChatLayout() {
               <Logo className="size-24 text-foreground/10" />
             </div>
           ) : (
-            <ChatMessages messages={messages} isLoading={isLoading} />
+            <ChatMessages messages={messages} isLoading={displayLoading} onStreamComplete={handleStreamComplete} />
           )}
         </main>
         <footer className="w-full max-w-4xl p-4">
@@ -190,7 +208,7 @@ export function ChatLayout() {
               </Card>
             </div>
           )}
-          <ChatInput onSendMessage={handleSendMessage} isLoading={isLoading} />
+          <ChatInput onSendMessage={handleSendMessage} isLoading={displayLoading} />
         </footer>
       </div>
     </div>
